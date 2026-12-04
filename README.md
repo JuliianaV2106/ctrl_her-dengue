@@ -1,22 +1,126 @@
-# Alertas tempranas de dengue · Valle del Cauca
+# DengueEquity
 
-Proyecto del equipo **ctrl+HER** para la Hackathon Loka × WIE ICESI 2026.
+**Otros predicen dónde habrá dengue. DengueEquity muestra dónde la consulta médica está llegando tarde.**
 
-## Problema
+Herramienta para que las secretarías municipales y departamentales de salud identifiquen
+desigualdades territoriales en los tiempos de consulta de pacientes con dengue y decidan
+dónde y cómo intervenir primero.
 
-Las secretarías de salud actúan contra el dengue con datos que llegan tarde.
+Proyecto del equipo **ctrl+HER** · Hackathon Loka × WIE ICESI 2026.
 
-## Propuesta
+> **Estado:** en construcción. La auditoría de datos está hecha. Los modelos, la aplicación
+> y las instrucciones de ejecución se agregarán cuando estén probados.
 
-Anticipar qué municipios del Valle del Cauca tendrían más casos en las próximas
-4 semanas, para que la Secretaría de Salud decida dónde enviar primero a sus
-equipos de prevención.
+## El problema
 
-## Estado
+La fase crítica del dengue suele ocurrir [entre los días 3 y 7 de la enfermedad][msf]. En 2024 y
+2025, **el 46 % de los pacientes reportados en Colombia consultó cuatro días o más después del
+primer síntoma**. Esa demora cambia mucho de un municipio a otro y tiende a repetirse de un año
+al siguiente.
 
-En construcción.
+Las herramientas de alerta existentes se concentran en anticipar cuándo aumentarán los casos.
+DengueEquity busca complementarlas con una pregunta distinta: ¿en qué territorios se consulta
+más tarde y qué condiciones acompañan esa demora?
 
-## Fuentes de datos
+## Qué hará
 
-- SIVIGILA, Instituto Nacional de Salud (INS)
-- IDEAM, datos.gov.co
+- **Mapa** de municipios según su proporción de consulta tardía.
+- **Ranking municipal** para priorizar con recursos limitados.
+- **Perfil territorial** con condiciones sociales, económicas y de acceso a salud.
+- **Estrategias diferenciadas** de intervención y comunicación, según la barrera probable.
+
+## Fundamento: Determinantes Sociales de la Salud
+
+El proyecto parte de los [Determinantes Sociales de la Salud][dss]: las condiciones en que las
+personas nacen, viven y trabajan influyen en su salud y en su acceso a la atención. Por eso la
+demora se analiza como una **desigualdad entre territorios** y no como un descuido del paciente.
+
+| Dimensión | Variables | Escala | Estado |
+|---|---|---|---|
+| Social y económica | Estrato, zona, pertenencia étnica | Municipio, agregadas desde SIVIGILA | Disponibles |
+| Sanitaria | Régimen de salud | Municipio, agregada desde SIVIGILA | Disponible |
+| Sanitaria | Sedes de servicios de salud (REPS) | Municipio | Disponible, solo como contexto |
+| Psicosocial y condiciones de vida | Encuesta de Calidad de Vida (ECV, DANE) | Departamento | Por revisar |
+
+Los datos de la ECV describen al departamento. **No se atribuyen a un municipio ni a un paciente.**
+
+## Datos
+
+| Fuente | Uso |
+|---|---|
+| [SIVIGILA, INS](https://portalsivigila.ins.gov.co/) | Casos de dengue (210) y dengue grave (220), 2024 y 2025 |
+| [DIVIPOLA, DANE](https://www.datos.gov.co/d/gdxc-w37w) | Códigos y coordenadas de los municipios |
+| [REPS, MinSalud](https://www.datos.gov.co/d/c36g-9fc2) | Sedes de servicios de salud |
+| ECV, DANE | Contexto departamental, por revisar |
+
+### Auditoría de SIVIGILA
+
+| Revisión | Resultado |
+|---|---|
+| Registros revisados | 434.485 |
+| Fechas de síntomas o consulta vacías | 0 |
+| Consultas anteriores al primer síntoma | 0 |
+| Demoras de más de 14 días | 2.624 (0,6 %) |
+| Posibles duplicados | 34 |
+| Residencia en el exterior | 701 |
+| Instituciones con más de la mitad de consultas el mismo día del primer síntoma | 23 de 1.102 con al menos 50 casos |
+| Municipios con casos | 1.037 de 1.122 |
+| Municipios con al menos 50 casos | 628 |
+| Estabilidad de la demora municipal entre 2024 y 2025 | Correlación de Spearman de 0,71 en 282 municipios |
+
+### Criterios
+
+- **Demora:** días entre el inicio de síntomas y la fecha de consulta.
+- **Consulta tardía:** cuatro días o más. El análisis se repite con tres y cinco días.
+- **Exclusiones:** demoras de más de 14 días, posibles duplicados y residencia en el exterior.
+- **Registros dudosos:** las instituciones señaladas se marcan. Los resultados se calculan con y
+  sin ellas para medir su efecto.
+- **Privacidad:** los microdatos no se publican. El repositorio solo incluye datos agregados, sin
+  grupos de menos de 10 casos.
+
+## Método
+
+1. **Unidad de análisis:** municipio de residencia.
+2. **Entrenamiento:** datos de 2024. Las variables salen del primer semestre y la demora que se
+   quiere predecir, del segundo.
+3. **Evaluación:** 2025 completo, usando solo información disponible hasta 2024.
+4. **Comparación:** referencia histórica, regresión logística y Random Forest, con y sin
+   determinantes sociales.
+5. **Priorización:** con la misma capacidad de 20 municipios, se compara cuántos pacientes con
+   consulta tardía se encuentran al elegir por modelo, por demora histórica y por número de casos.
+
+Se presentará el método que mejor funcione, aunque sea la referencia histórica.
+
+## Límites
+
+- Los resultados muestran **asociaciones, no causas**.
+- Una consulta tardía **no demuestra que se haya negado la atención**.
+- Solo se observan personas que consultaron y fueron reportadas.
+- Las barreras sugeridas son hipótesis que cada secretaría debe verificar en su territorio.
+- La evaluación es retrospectiva: 2025 es el último año cerrado de SIVIGILA.
+- No es una herramienta de diagnóstico ni reemplaza la atención médica.
+
+## Contrato de datos
+
+Permite trabajar en paralelo. Los archivos van en `data/processed/` y se unen por
+`municipality_code`, un texto de cinco dígitos.
+
+| Archivo | Columnas |
+|---|---|
+| `municipality_delay.csv` | `municipality_code`, `period` (`2024H1`, `2024H2`, `2025`), `cases`, `late_3`, `late_4`, `late_5`, `share_low_strata`, `share_subsidized`, `share_rural`, `share_ethnic` |
+| `municipality_context.csv` | `municipality_code`, `municipality`, `department`, `latitude`, `longitude`, `health_sites`, columnas de la ECV con prefijo `dept_` |
+| `municipality_ranking.csv` | `municipality_code`, `cases_2024`, `late_rate_2024`, `predicted_late_rate`, `observed_late_rate_2025`, `rank` |
+| `model_metrics.csv` | `method`, `social_determinants`, `threshold_days`, `metric`, `value` |
+| `strategies.csv` | `barrier`, `profile_signal`, `intervention`, `message`, `source` |
+
+`late_3`, `late_4` y `late_5` son el número de casos que consultaron a los tres, cuatro y cinco
+días o más.
+
+## Cómo colaborar
+
+1. Toma un issue y crea una rama corta desde `main`.
+2. Escribe commits, issues y Pull Requests en inglés.
+3. Abre un Pull Request y pide una revisión. No subas cambios directamente a `main`.
+
+[msf]: https://medicalguidelines.msf.org/en/viewport/CG/english/dengue-16690007.html
+[dss]: https://www.who.int/health-topics/social-determinants-of-health
