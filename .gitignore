@@ -16,3 +16,6 @@ venv/
 .claude/
 .DS_Store
 Thumbs.db
+
+# Microdatos: no se publican
+data/raw/
