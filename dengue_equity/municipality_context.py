@@ -48,11 +48,16 @@ def build_context(
 
 def validate_delay_join(context: pd.DataFrame, delay: pd.DataFrame) -> None:
     """Verify that each SIVIGILA row can be enriched without changing its data."""
-    joined = delay.merge(context, on=KEY, how="left", validate="many_to_one", indicator=True)
+    codes = delay[KEY].astype("string")
+    if not codes.str.fullmatch(r"[0-9]{5}", na=False).all():
+        raise ValueError("SIVIGILA municipality codes must contain exactly five digits")
+    expected = delay.assign(municipality_code=codes).reset_index(drop=True)
+    context = context.assign(municipality_code=context[KEY].astype("string"))
+    joined = expected.merge(context, on=KEY, how="left", validate="many_to_one", indicator=True)
     unmatched = joined.loc[joined["_merge"].eq("left_only"), KEY].unique()
     if len(unmatched):
         raise ValueError(f"SIVIGILA codes without municipal context: {', '.join(sorted(unmatched))}")
-    if not joined[delay.columns].equals(delay.reset_index(drop=True)):
+    if not joined[expected.columns].equals(expected):
         raise ValueError("Context join changed the original SIVIGILA rows")
 
 
