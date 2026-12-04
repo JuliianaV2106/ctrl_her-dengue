@@ -149,9 +149,10 @@ residencia.
 
 ## Cómo colaborar
 
-1. Toma un issue y crea una rama corta desde `main`.
+1. Toma un issue y crea una rama corta desde `dev`.
 2. Escribe commits, issues y Pull Requests en inglés.
-3. Abre un Pull Request y pide una revisión. No subas cambios directamente a `main`.
+3. Abre un Pull Request hacia `dev` y pide una revisión. No subas cambios directamente a `dev` ni a `main`.
+4. `main` es la versión estable y la que usa la aplicación publicada. Solo recibe cambios desde `dev`.
 
 [msf]: https://medicalguidelines.msf.org/en/viewport/CG/english/dengue-16690007.html
 [dss]: https://www.who.int/health-topics/social-determinants-of-health
