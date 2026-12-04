@@ -144,3 +144,28 @@ general. Son señales departamentales para explorar asociaciones. No describen
 a pacientes con dengue ni a municipios y no miden el intervalo desde el
 primer síntoma. Toda variable candidata debe justificar su aporte con
 validación temporal. [Revisión sistemática sobre búsqueda de atención por dengue](https://doi.org/10.1111/tmi.13695)
+
+## Generación del contexto municipal
+
+Desde la raíz del repositorio, con las dependencias de `requirements.txt`,
+ejecutar `python -m dengue_equity.municipality_context`. El comando obtiene o
+reutiliza los insumos de `data/raw/`, comprueba la unión con el agregado
+SIVIGILA disponible y escribe `data/processed/municipality_context.csv`.
+El catálogo DIVIPOLA define las filas. REPS se une por `municipality_code`
+y ECV por el código oficial de departamento, que corresponde a los dos
+primeros dígitos del código DIVIPOLA municipal. Los faltantes se escriben
+como celdas vacías. Los ceros de REPS conservan el significado definido arriba.
+
+| Columnas | Tipo al leer el CSV | Uso previsto |
+|---|---|---|
+| `municipality_code` | Texto de cinco dígitos | Clave de unión, sin uso como predictor |
+| `municipality`, `department` | Texto | Identificación y filtros del perfil territorial |
+| `latitude`, `longitude` | Decimal en grados | Ubicación en el mapa |
+| `health_sites` | Entero anulable | Solo perfil territorial. REPS 2026 se excluye del entrenamiento y de la evaluación histórica. |
+| `dept_income_insufficient`, `dept_perceived_poverty`, `dept_uninsured`, `dept_poor_insurance_service` | Proporciones decimales entre 0 y 1 | Contexto y candidatos de ML sujetos a validación temporal |
+| `dept_no_formal_care` | Proporción decimal entre 0 y 1 | Contexto y candidato exploratorio de ML por el tamaño reducido en algunos departamentos |
+
+Al leer el CSV con pandas, usar `dtype={"municipality_code": "string", "health_sites": "Int64"}`.
+Las cifras ECV repetidas entre municipios son una sola estimación por
+departamento. Los indicadores no deben interpretarse como mediciones de cada
+municipio ni de sus habitantes.
