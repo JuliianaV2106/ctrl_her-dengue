@@ -3,6 +3,8 @@
 Run with: python -m dengue_equity.reps
 """
 
+import warnings
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -14,7 +16,11 @@ from dengue_equity import divipola
 SOURCE_URL = "https://www.datos.gov.co/resource/c36g-9fc2"
 SOURCE_LIMIT = 100_000
 SOURCE_CUTOFF = "Fecha corte REPS: Mar 12 2026  3:11PM"
-RAW_FILE = divipola.ROOT / "data" / "raw" / "reps_c36g-9fc2_2026-03-12.csv"
+CUTOFF_FORMAT = "Fecha corte REPS: %b %d %Y %I:%M%p"
+REFERENCE_CUTOFF = datetime.strptime(SOURCE_CUTOFF, CUTOFF_FORMAT)
+REFERENCE_ROWS = 76_821
+RAW_FILE = divipola.ROOT / "data" / "raw" / "reps_c36g-9fc2.csv"
+LEGACY_RAW_FILE = RAW_FILE.with_name("reps_c36g-9fc2_2026-03-12.csv")
 SOURCE_COLUMNS = ["codigohabilitacionsede", "municipiosede", "fecha_corte_reps"]
 
 
@@ -23,44 +29,88 @@ def normalize_reps(source: pd.DataFrame) -> pd.DataFrame:
     missing = set(SOURCE_COLUMNS) - set(source.columns)
     if missing:
         raise ValueError(f"Missing REPS columns: {', '.join(sorted(missing))}")
+    if source.empty:
+        raise ValueError("The REPS snapshot is empty")
     cutoff = source["fecha_corte_reps"].astype("string").str.strip()
-    if source.empty or not cutoff.eq(SOURCE_CUTOFF).fillna(False).all():
-        raise ValueError("Expected the REPS snapshot dated March 12, 2026")
+    if cutoff.isna().any() or cutoff.nunique() != 1:
+        raise ValueError("REPS rows must share a single valid cutoff")
+    try:
+        actual_cutoff = datetime.strptime(cutoff.iloc[0], CUTOFF_FORMAT)
+    except ValueError as exc:
+        raise ValueError("Invalid REPS cutoff") from exc
 
     site_ids = source["codigohabilitacionsede"].astype("string").str.strip()
     codes = source["municipiosede"].astype("string").str.strip()
-    return pd.DataFrame({
+    sites = pd.DataFrame({
         "site_id": site_ids.mask(site_ids.eq("")),
         "municipality_code": codes.where(codes.str.fullmatch(r"[0-9]{5}", na=False)),
     }).drop_duplicates(ignore_index=True)
+    if sites.dropna().empty:
+        raise ValueError("REPS snapshot has no identifiable sites with a valid municipality")
+    sites.attrs["source_cutoff"] = actual_cutoff
+    return sites
 
 
 def load_reps(path: Path = RAW_FILE) -> pd.DataFrame:
     """Download and cache the complete selection of REPS columns on first use."""
-    if path.exists():
-        return normalize_reps(pd.read_csv(path, dtype="string", keep_default_na=False))
+    if path == RAW_FILE and not path.exists() and LEGACY_RAW_FILE.exists():
+        path = LEGACY_RAW_FILE
 
+    if path.exists():
+        source = pd.read_csv(path, dtype="string", keep_default_na=False)
+    else:
+        source = download_reps()
+    if not isinstance(source.index, pd.RangeIndex):
+        raise ValueError("Malformed REPS CSV rows")
+    sites = normalize_reps(source)
+    actual_cutoff = sites.attrs["source_cutoff"]
+    cutoff = actual_cutoff.isoformat(sep=" ", timespec="minutes")
+    actual_rows = len(source)
+    if actual_cutoff != REFERENCE_CUTOFF:
+        reference = REFERENCE_CUTOFF.isoformat(sep=" ", timespec="minutes")
+        warnings.warn(f"REPS cutoff changed from {reference} to {cutoff}", stacklevel=2)
+    if actual_rows != REFERENCE_ROWS:
+        warnings.warn(
+            f"REPS row count changed from {REFERENCE_ROWS} to {actual_rows}", stacklevel=2
+        )
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_suffix(".part")
+        source.to_csv(partial, index=False)
+        partial.replace(path)
+    print(f"REPS cutoff: {cutoff}; source rows processed: {actual_rows}")
+    return sites
+
+
+def download_reps() -> pd.DataFrame:
     count = requests.get(f"{SOURCE_URL}.json", params={"$select": "count(*)"}, timeout=60)
     count.raise_for_status()
     expected_rows = int(count.json()[0]["count"])
-    if not 0 < expected_rows < SOURCE_LIMIT:
-        raise ValueError("REPS row count is outside the supported download range")
+    if expected_rows <= 0:
+        raise ValueError("The REPS source reported no rows")
 
-    response = requests.get(
-        f"{SOURCE_URL}.csv",
-        params={"$select": ",".join(SOURCE_COLUMNS), "$limit": SOURCE_LIMIT, "$order": ":id"},
-        timeout=90,
-    )
-    response.raise_for_status()
-    source = pd.read_csv(BytesIO(response.content), dtype="string", keep_default_na=False)
-    if len(source) != expected_rows:
-        raise ValueError(f"Incomplete REPS download: expected {expected_rows}, got {len(source)}")
-    sites = normalize_reps(source)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_suffix(".part")
-    partial.write_bytes(response.content)
-    partial.replace(path)
-    return sites
+    pages = []
+    for offset in range(0, expected_rows, SOURCE_LIMIT):
+        response = requests.get(
+            f"{SOURCE_URL}.csv",
+            params={
+                "$select": ",".join(SOURCE_COLUMNS), "$limit": SOURCE_LIMIT,
+                "$offset": offset, "$order": ":id",
+            },
+            timeout=90,
+        )
+        response.raise_for_status()
+        page = pd.read_csv(BytesIO(response.content), dtype="string", keep_default_na=False)
+        expected_page_rows = min(SOURCE_LIMIT, expected_rows - offset)
+        if len(page) != expected_page_rows:
+            raise ValueError(
+                f"Incomplete REPS download at offset {offset}: "
+                f"expected {expected_page_rows} rows, got {len(page)}"
+            )
+        if not isinstance(page.index, pd.RangeIndex) or set(page.columns) != set(SOURCE_COLUMNS):
+            raise ValueError("Malformed REPS CSV or missing required columns")
+        pages.append(page)
+    return pd.concat(pages, ignore_index=True)
 
 
 def count_health_sites(sites: pd.DataFrame, municipality_codes: pd.Series) -> pd.DataFrame:

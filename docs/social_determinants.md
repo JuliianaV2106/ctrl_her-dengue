@@ -31,15 +31,25 @@ was selected.
 
 ### REPS — Ministry of Health and Social Protection
 
-The extract has a **March 12, 2026** snapshot date. The portal records the
+The reference extract has a **March 12, 2026** snapshot date. The portal records the
 data update on April 17, 2026 and the metadata update on May 18, 2026.
 Source checked on December 4, 2026.
 [Official registry](https://www.datos.gov.co/d/c36g-9fc2) ·
 [CSV API](https://www.datos.gov.co/resource/c36g-9fc2.csv)
 
 The downloader requests only `codigohabilitacionsede`, `municipiosede` and
-`fecha_corte_reps`, and checks completeness against the API's row count
-and the declared snapshot. It counts each distinct site registration ID
+`fecha_corte_reps`. It checks the downloaded pages against the current API
+row count and requires a single valid cutoff. A complete, valid extract
+with a different cutoff or a different row count from the reference
+extract (76,821 rows) generates a warning and remains usable. Incomplete
+downloads or invalid data are rejected before caching. Each run reports
+the cutoff and input row count before deduplication. New downloads are
+cached as `data/raw/reps_c36g-9fc2.csv`. The previous dated cache is still
+recognized for reproducibility when the new cache is absent. To download the
+current extract again, move both cache files out of `data/raw/` and rerun the
+pipeline.
+
+The pipeline counts each distinct site registration ID
 once at its reported site location, using `municipiosede` for the join.
 Identifiers are treated as text, including three with a letter or an internal
 space. The extract contains four provider classes, including independent
@@ -52,7 +62,8 @@ missing or conflicting site ID in that entity, or an entity without matched
 sites when there are unlocated records. In the latter case, positive counts
 describe observed, assignable sites. Registered site counts alone cannot
 establish travel time, operating hours, capacity, actual use or dengue care
-availability. The 2026 snapshot is for the territorial profile only.
+availability. REPS is for the territorial profile only, including any
+refresh of the reference snapshot.
 
 ### National Quality of Life Survey (ECV) 2022 — DANE
 
