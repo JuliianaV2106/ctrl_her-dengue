@@ -100,6 +100,20 @@ Se presentará el método que mejor funcione, aunque sea la referencia históric
 - La evaluación es retrospectiva: 2025 es el último año cerrado de SIVIGILA.
 - No es una herramienta de diagnóstico ni reemplaza la atención médica.
 
+## Reproducir los datos
+
+Necesitas Python 3.13 y unos 300 MB libres. En Windows:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m dengue_equity.sivigila
+.venv\Scripts\python -m pytest
+```
+
+En macOS o Linux, usa `.venv/bin/python`. El comando `dengue_equity.sivigila` descarga SIVIGILA, crea
+`municipality_delay.csv` y actualiza el [informe de calidad](docs/data_quality.md).
+
 ## Contrato de datos
 
 Permite trabajar en paralelo. Los archivos van en `data/processed/` y se unen por
@@ -114,7 +128,8 @@ Permite trabajar en paralelo. Los archivos van en `data/processed/` y se unen po
 | `strategies.csv` | `barrier`, `profile_signal`, `intervention`, `message`, `source` |
 
 `late_3`, `late_4` y `late_5` son el número de casos que consultaron a los tres, cuatro y cinco
-días o más.
+días o más. `share_rural` usa la zona donde ocurrió el caso, porque SIVIGILA no informa la zona de
+residencia.
 
 ## Cómo colaborar
 
