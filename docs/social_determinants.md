@@ -1,171 +1,171 @@
-# Determinantes sociales y contexto territorial
+# Social determinants and territorial context
 
-## Catálogo geográfico DIVIPOLA
+DengueEquity uses territorial context to investigate why timely consultation
+may be harder in some places. The Social Determinants of Health framework
+connects economic resources and living conditions with the ability to obtain
+care. It also considers how health systems are organized and experienced.
+ECV describes household financial constraints, perceived poverty, health
+insurance, perceived service quality and care-seeking. REPS describes registered
+health infrastructure. DIVIPOLA provides the shared geographic reference.
+These indicators support hypotheses about territorial barriers and associations
+with consultation delay. [WHO framework](https://www.who.int/health-topics/social-determinants-of-health) ·
+[Systematic review of dengue care-seeking](https://doi.org/10.1111/tmi.13695)
 
-- Fuente: [DIVIPOLA – Códigos municipios, DANE](https://www.datos.gov.co/d/gdxc-w37w).
-- Descarga: [CSV del Portal Nacional de Datos Abiertos](https://www.datos.gov.co/resource/gdxc-w37w.csv?$limit=5000&$order=cod_mpio).
-- Corte declarado: **30 de diciembre de 2024**. El portal distingue la última
-  actualización de los datos (24 de enero de 2025) de la de los metadatos
-  (24 de septiembre de 2026). Consulta: 4 de diciembre de 2026.
-- Escala: entidad territorial de nivel municipal. La fuente contiene 1.122
-  códigos: 1.103 etiquetados como municipio, 18 como área no municipalizada y
-  uno como isla.
+## Official sources
 
-El comando `python -m dengue_equity.divipola` descarga el CSV la primera vez,
-lo conserva en `data/raw/divipola_gdxc-w37w.csv` y comprueba la cobertura de
-`data/processed/municipality_delay.csv`. La API publica un catálogo mutable.
-El archivo local permite repetir la normalización sobre la misma descarga.
+### DIVIPOLA — DANE
 
-| Columna | Campo oficial | Interpretación |
+The municipal-code catalogue has a reference date of **December 30, 2024**.
+The portal records the data update on January 24, 2025 and the metadata
+update on September 24, 2026. Source checked on December 4, 2026.
+[Official catalogue](https://www.datos.gov.co/d/gdxc-w37w) ·
+[CSV API](https://www.datos.gov.co/resource/gdxc-w37w.csv)
+
+The pipeline reads `cod_mpio`, `nom_mpio`, `dpto`, `latitud` and `longitud`.
+It trims whitespace, preserves the five-character code, converts decimal
+commas in coordinates and validates names, unique codes and coordinate ranges.
+The catalogue includes 1,103 entries classified as municipalities, 18
+non-municipalized areas and one island. Published coordinates are reference
+points for mapping. The tabular source does not describe how each point
+was selected.
+
+### REPS — Ministry of Health and Social Protection
+
+The extract has a **March 12, 2026** snapshot date. The portal records the
+data update on April 17, 2026 and the metadata update on May 18, 2026.
+Source checked on December 4, 2026.
+[Official registry](https://www.datos.gov.co/d/c36g-9fc2) ·
+[CSV API](https://www.datos.gov.co/resource/c36g-9fc2.csv)
+
+The downloader requests only `codigohabilitacionsede`, `municipiosede` and
+`fecha_corte_reps`, and checks completeness against the API's row count
+and the declared snapshot. It counts each distinct site registration ID
+once at its reported site location, using `municipiosede` for the join.
+Identifiers are treated as text, including three with a letter or an internal
+space. The extract contains four provider classes, including independent
+professionals and special patient transport, although the catalogue
+description mentions IPS.
+
+A zero indicates a DIVIPOLA entity with no registered sites in the extract
+when all rows have a valid location code. A missing count indicates a
+missing or conflicting site ID in that entity, or an entity without matched
+sites when there are unlocated records. In the latter case, positive counts
+describe observed, assignable sites. Registered site counts alone cannot
+establish travel time, operating hours, capacity, actual use or dengue care
+availability. The 2026 snapshot is for the territorial profile only.
+
+### National Quality of Life Survey (ECV) 2022 — DANE
+
+DANE published the results on **April 20, 2023**. ANDA dates the dwelling
+and health files to May 23, 2023 and the household living conditions file to
+July 4, 2023. The current catalogue entry was updated in May 2024. The 2022
+edition provides a common pre-2024 reference for the `2024H2` and `2025`
+prediction targets. The ECV 2023 edition was released in 2024.
+[Official release](https://www.dane.gov.co/index.php/estadisticas-por-tema/salud/calidad-de-vida-ecv/encuesta-nacional-de-calidad-de-vida-ecv-2022) ·
+[ANDA download index](https://microdatos.dane.gov.co/index.php/catalog/793/get-microdata) ·
+[ECV 2023 catalogue](https://microdatos.dane.gov.co/index.php/catalog/827/data-dictionary)
+
+The pipeline reads the CSV member of each official chapter ZIP. The health
+CSV uses Deflate64, which requires `inflate64` in this project.
+[Dwelling data](https://microdatos.dane.gov.co/index.php/catalog/793/download/22591) ·
+[Health data](https://microdatos.dane.gov.co/index.php/catalog/793/download/22596) ·
+[Household living conditions data](https://microdatos.dane.gov.co/index.php/catalog/793/download/22714)
+
+Dwelling records supply `P1_DEPARTAMENTO`, joined to the household and
+person records through `DIRECTORIO`. The living conditions chapter contributes
+one record per household and the health chapter one per person. Each record
+uses the finite, positive survey expansion factor provided as `FEX_C`. For each department
+and question, the estimate divides the sum of `FEX_C` for valid responses
+meeting the numerator condition by the sum of `FEX_C` for all valid responses
+in the eligible universe. A zero denominator yields a missing estimate.
+The diagnostic reports eligible and valid sample counts, excluded responses,
+and weighted numerators and denominators.
+
+| Output indicator | Numerator | Eligible universe and valid responses |
 |---|---|---|
-| `municipality_code` | `cod_mpio` | Identificador de texto de cinco dígitos |
-| `municipality` | `nom_mpio` | Nombre oficial de la entidad |
-| `department` | `dpto` | Nombre oficial del departamento |
-| `latitude` | `latitud` | Latitud del punto de referencia publicado, en grados |
-| `longitude` | `longitud` | Longitud del punto de referencia publicado, en grados |
+| `dept_income_insufficient` | `P9090=1`, income falls short of minimum expenses | Households with `P9090` in 1–3 |
+| `dept_perceived_poverty` | `P5230=1`, the respondent considers themselves poor | Households with responses 1 or 2 from the household head or their partner |
+| `dept_uninsured` | `P6090=2`, no health insurance affiliation | People who answered yes or no to `P6090` |
+| `dept_poor_insurance_service` | `P6181=3` or `4`, poor or very poor service from the insurance entity | Affiliated people (`P6090=1`) with `P6181` in 1–4 |
+| `dept_no_formal_care` | `P8563` in 3–8, the main response was outside the insurance entity or a private health professional | People with a health problem in the past 30 days that did not involve hospitalization (`P5665=1`) and `P8563` in 1–8 |
 
-Las coordenadas sirven para situar las entidades en un mapa de puntos.
-La fuente tabular no documenta en estos campos cómo se eligió cada punto.
-El catálogo conserva todas las categorías oficiales. En el agregado SIVIGILA,
-`88001` corresponde a una isla y `91405` y `91407` a áreas no municipalizadas.
-Los 771 códigos distintos de SIVIGILA tienen correspondencia en este corte.
+Unknown responses are excluded. The sample includes 87,878 dwellings, 88,328
+households and 251,925 people across 32 departments and Bogotá D.C. The
+pipeline excluded 1,073 unknown insurance responses and 4,962 invalid or
+unknown service ratings among affiliated people. Each output indicator has a
+positive denominator in all 33 domains. National weighted perceived poverty
+was 50.6%, consistent with DANE's bulletin. DANE disaggregates San Andrés
+only for the urban seat. The pipeline calculates point estimates and does
+not estimate standard errors for the complex survey design.
+[Health dictionary](https://microdatos.dane.gov.co/index.php/catalog/793/data-dictionary/F23?file_name=Salud) ·
+[Living conditions dictionary](https://microdatos.dane.gov.co/index.php/catalog/793/data-dictionary/F39?file_name=Condiciones+de+vida+del+hogar+y+tenencia+de+bienes) ·
+[Technical bulletin](https://www.dane.gov.co/files/investigaciones/condiciones_vida/calidad_vida/2022/Boletin_Tecnico_ECV_2022.pdf)
 
-## Infraestructura sanitaria REPS
+The care-seeking indicator has 24–501 valid responses per department and is
+exploratory. The review also considered `P6153` for lack of money, distance or
+travel difficulty (codes 4, 3 and 12). It applies to respondents whose main
+action was outside formal care. With 1–164 valid responses per department
+and 11 domains below 30, it appears only in the diagnostic. Appointment
+and emergency waiting times begin at appointment request and arrival,
+respectively. The psychosocial review considered distrust of doctors
+(`P6153=7`), selected by 28 respondents in that restricted universe, and
+excluded it as a standalone indicator. The output contains no measure of
+trust in dengue care or perceived dengue severity.
 
-- Fuente: [Registro Especial de Prestadores y Sedes de Servicios de Salud, MinSalud](https://www.datos.gov.co/d/c36g-9fc2).
-- Descarga: [API CSV de Datos Abiertos](https://www.datos.gov.co/resource/c36g-9fc2.csv).
-- Corte de los registros: **12 de marzo de 2026**. El portal indica el
-  17 de abril de 2026 como actualización de los datos y el 18 de mayo de
-  2026 como actualización de los metadatos. Consulta: 4 de diciembre de 2026.
-- Escala: municipio de ubicación de la sede. Uso exclusivo en el perfil
-  territorial. El corte de 2026 queda excluido del entrenamiento y de la
-  evaluación histórica de los modelos.
+## Integration and coverage
 
-`python -m dengue_equity.reps` descarga `codigohabilitacionsede`,
-`municipiosede` y `fecha_corte_reps`. Verifica el número de filas y el
-corte antes de guardar `data/raw/reps_c36g-9fc2_2026-03-12.csv`.
-Las ejecuciones posteriores reutilizan esa copia. La API es mutable.
+DIVIPOLA defines one row per municipal-level entity. REPS counts join one
+to one by `municipality_code`. The ECV estimates join many to one by
+the official two-digit department code, the prefix of the DIVIPOLA code.
+A left join from the catalogue retains every entity and writes missing values
+as empty CSV cells. The SIVIGILA compatibility check verifies a many-to-one
+join and compares the original rows, including periods and case values.
 
-`health_sites` cuenta identificadores únicos de habilitación de sede dentro de
-cada `municipality_code`. La ubicación se toma de `municipiosede`, ya que un
-prestador puede tener sedes en otros municipios. Se conservan los identificadores
-de sede como texto, incluidos los tres identificadores del corte que contienen
-una letra o un espacio interno. Las filas repetidas para la misma sede y
-municipio cuentan una vez. El extracto observado incluye IPS, profesionales
-independientes, entidades con objeto social diferente y transporte especial
-de pacientes, aunque la ficha describe el conjunto como IPS.
+The output has **1,122 rows and 11 columns**, with no duplicate codes or
+missing cells in the validated snapshot. It covers all **771 SIVIGILA codes**
+and preserves **1,926 rows** (656 for `2024H1`, 643 for `2024H2` and 627
+for `2025`). REPS contributes 76,816 of 76,821 unique sites. The other five
+are registered under `27086` (Belén de Bajirá), absent from this DIVIPOLA
+catalogue, and remain unassigned.
 
-Un cero indica ausencia de sedes registradas para un código del catálogo cuando
-todos los registros tienen un código territorial válido. Un valor faltante
-indica que el municipio tiene registros con identificador de sede ausente o en
-conflicto, o que carece de registros asignables y existen sedes sin ubicación
-válida en el extracto. En este último escenario, los conteos positivos
-representan únicamente las sedes observadas y ubicables.
+## CSV data contract
 
-El corte contiene 76.821 sedes únicas. Se vincularon 76.816 a los 1.122 códigos
-de DIVIPOLA, incluidos los 771 que aparecen en SIVIGILA. Cinco sedes están
-registradas en REPS con el código `27086` (Belén de Bajirá), ausente del
-catálogo DIVIPOLA utilizado. Se reportan aparte y quedan sin reasignar.
+| Column | Meaning | Type | Geographic scale | Permitted use |
+|---|---|---|---|---|
+| `municipality_code` | Official DIVIPOLA entity code | Five-character digit string | Municipal-level entity | Join key |
+| `municipality` | Official entity name | String | Municipal-level entity | Profile label and filtering |
+| `department` | Official department name | String | Department | Profile label and filtering |
+| `latitude` | Published reference point latitude | Decimal degrees | Municipal-level entity | Profile mapping |
+| `longitude` | Published reference point longitude | Decimal degrees | Municipal-level entity | Profile mapping |
+| `health_sites` | Unique registered REPS site count | Nullable integer | Municipal-level entity | Territorial profile only |
+| `dept_income_insufficient` | Households reporting insufficient income for minimum expenses | Proportion, 0–1 | Department | Profile and candidate ML feature |
+| `dept_perceived_poverty` | Households whose respondent reports perceived poverty | Proportion, 0–1 | Department | Profile and candidate ML feature |
+| `dept_uninsured` | People reporting no health insurance affiliation | Proportion, 0–1 | Department | Profile and candidate ML feature |
+| `dept_poor_insurance_service` | Affiliated people rating their insurance entity's service poor or very poor | Proportion, 0–1 | Department | Profile and candidate ML feature |
+| `dept_no_formal_care` | People whose main response to a recent non-hospitalized health problem was outside formal care | Proportion, 0–1 | Department | Profile and exploratory ML candidate |
 
-El indicador describe infraestructura registrada al corte. Por sí solo no
-mide acceso efectivo, distancia de viaje, horarios, capacidad, utilización ni
-disponibilidad de atención para dengue.
+Only the five ECV columns are candidate predictors from this dataset,
+subject to temporal validation. `health_sites` is excluded from historical
+training and evaluation. Codes, labels and coordinates support joins and
+display. Each ECV estimate describes its department, even when repeated
+across multiple rows. It cannot establish a municipality's or patient's
+circumstances, dengue-specific behavior or the cause of a delay.
 
-## Encuesta Nacional de Calidad de Vida (ECV) 2022
+## Reproduce and test
 
-Se usa la edición 2022. El DANE publicó sus resultados el **20 de abril de
-2023**. ANDA fecha los ZIP de vivienda y salud el 23 de mayo de 2023 y el de
-condiciones del hogar el 4 de julio de 2023. La ficha actual de ANDA muestra
-una actualización de mayo de 2024. Las fechas de los recursos y del boletín
-corresponden a 2023. Esta edición precede el inicio de 2024 y los objetivos
-de predicción `2024H2` y `2025`. La edición 2023 se difundió en 2024.
-[Publicación ECV 2022](https://www.dane.gov.co/index.php/estadisticas-por-tema/salud/calidad-de-vida-ecv/encuesta-nacional-de-calidad-de-vida-ecv-2022) ·
-[Recursos ANDA 2022](https://microdatos.dane.gov.co/index.php/catalog/793/get-microdata) ·
-[Edición 2023](https://microdatos.dane.gov.co/index.php/catalog/827/data-dictionary)
+Use Python 3.13 and install `requirements.txt` as shown in the
+[README](../README.md#reproducir-los-datos). With that environment active,
+run from the repository root:
 
-`python -m dengue_equity.ecv` descarga y conserva tres ZIP en `data/raw/`:
-[Datos de la vivienda](https://microdatos.dane.gov.co/index.php/catalog/793/download/22591),
-[Salud](https://microdatos.dane.gov.co/index.php/catalog/793/download/22596) y
-[Condiciones de vida del hogar y tenencia de bienes](https://microdatos.dane.gov.co/index.php/catalog/793/download/22714).
-Se lee únicamente el CSV de cada ZIP. Salud usa Deflate64 y requiere
-`inflate64`. Los ZIP permanecen fuera de Git.
+```sh
+python -m dengue_equity.municipality_context
+python -m pytest
+```
 
-### Indicadores y universos
-
-El código departamental se toma de `P1_DEPARTAMENTO` en Vivienda y se une a
-las observaciones por `DIRECTORIO`. Se conserva una fila por hogar en
-Condiciones de vida y una por persona en Salud. Se usa el `FEX_C` de cada
-observación dentro de su capítulo, con factores finitos y positivos. Los
-indicadores se devuelven como proporciones de 0 a 1.
-
-| Indicador | Numerador | Universo y respuestas válidas |
-|---|---|---|
-| `dept_income_insufficient` | `P9090=1`, ingresos insuficientes para gastos mínimos | Hogares con `P9090=1,2,3` |
-| `dept_perceived_poverty` | `P5230=1`, percepción de pobreza | Hogares con `P5230=1,2`, respuesta de la jefatura o su pareja |
-| `dept_uninsured` | `P6090=2`, sin afiliación a seguridad social en salud | Personas con `P6090=1,2`. Se excluye «no sabe». |
-| `dept_poor_insurance_service` | `P6181=3,4`, servicio de la entidad de afiliación malo o muy malo | Personas afiliadas (`P6090=1`) con `P6181=1,2,3,4`. Se excluye «no sabe». |
-| `dept_no_formal_care` | `P8563=3…8`, la acción principal fue distinta de acudir al seguro o a un profesional particular | Personas con problema de salud en los últimos 30 días sin hospitalización (`P5665=1`) y `P8563=1…8` |
-
-Para cada departamento e indicador, se divide la suma de `FEX_C` de las
-observaciones que cumplen el numerador por la suma de `FEX_C` de las
-observaciones con respuesta válida dentro del universo. La auditoría devuelve
-ambas sumas, el tamaño elegible, el tamaño válido y las respuestas faltantes o
-excluidas. Un denominador nulo genera un valor faltante. Un numerador nulo
-con denominador positivo produce cero. [Diccionario de Salud](https://microdatos.dane.gov.co/index.php/catalog/793/data-dictionary/F23?file_name=Salud) ·
-[Diccionario de Condiciones de vida](https://microdatos.dane.gov.co/index.php/catalog/793/data-dictionary/F39?file_name=Condiciones+de+vida+del+hogar+y+tenencia+de+bienes)
-
-### Cobertura y límites de uso
-
-El procesamiento cubre **32 departamentos y Bogotá D.C.**, los 33 códigos
-del catálogo DIVIPOLA. Incluye 87.878 viviendas, 88.328 hogares y 251.925
-personas. Los cinco indicadores tienen denominador positivo en los 33
-dominios. Se excluyeron 1.073 respuestas sin afiliación conocida y 4.962
-respuestas sin calificación válida entre las personas afiliadas. El promedio
-nacional ponderado de pobreza percibida es 50,6 %, consistente con el boletín.
-El DANE solo desagrega San Andrés para cabecera. Las estimaciones usan
-factores de expansión y no calculan errores estándar del diseño complejo.
-[Boletín técnico ECV 2022](https://www.dane.gov.co/files/investigaciones/condiciones_vida/calidad_vida/2022/Boletin_Tecnico_ECV_2022.pdf)
-
-La búsqueda de atención formal tiene 24 a 501 respuestas válidas por
-departamento. Arauca y San Andrés tienen 25 cada uno y Vaupés tiene 24.
-Se conserva como indicador exploratorio. `P6153` se evaluó como señal directa de costo, distancia o
-dificultad de viaje (respuestas 4, 3 y 12). Su pregunta se aplica a quienes
-declararon una acción principal distinta de la atención formal y cuenta con
-1 a 164 respuestas válidas por departamento. Once dominios tienen menos
-de 30. Se incluye en el diagnóstico y se excluye de las variables candidatas.
-Se descartó el tiempo de cita, que mide desde la solicitud, y el de
-urgencias, que mide desde la llegada. No se derivaron variables de confianza,
-percepción de gravedad del dengue ni otros constructos psicosociales.
-
-La evidencia sobre dengue identifica el acceso, los recursos económicos, la
-calidad percibida y las prácticas de búsqueda de atención como factores
-pertinentes. La ECV aproxima esas dimensiones para problemas de salud en
-general. Son señales departamentales para explorar asociaciones. No describen
-a pacientes con dengue ni a municipios y no miden el intervalo desde el
-primer síntoma. Toda variable candidata debe justificar su aporte con
-validación temporal. [Revisión sistemática sobre búsqueda de atención por dengue](https://doi.org/10.1111/tmi.13695)
-
-## Generación del contexto municipal
-
-Desde la raíz del repositorio, con las dependencias de `requirements.txt`,
-ejecutar `python -m dengue_equity.municipality_context`. El comando obtiene o
-reutiliza los insumos de `data/raw/`, comprueba la unión con el agregado
-SIVIGILA disponible y escribe `data/processed/municipality_context.csv`.
-El catálogo DIVIPOLA define las filas. REPS se une por `municipality_code`
-y ECV por el código oficial de departamento, que corresponde a los dos
-primeros dígitos del código DIVIPOLA municipal. Los faltantes se escriben
-como celdas vacías. Los ceros de REPS conservan el significado definido arriba.
-
-| Columnas | Tipo al leer el CSV | Uso previsto |
-|---|---|---|
-| `municipality_code` | Texto de cinco dígitos | Clave de unión, sin uso como predictor |
-| `municipality`, `department` | Texto | Identificación y filtros del perfil territorial |
-| `latitude`, `longitude` | Decimal en grados | Ubicación en el mapa |
-| `health_sites` | Entero anulable | Solo perfil territorial. REPS 2026 se excluye del entrenamiento y de la evaluación histórica. |
-| `dept_income_insufficient`, `dept_perceived_poverty`, `dept_uninsured`, `dept_poor_insurance_service` | Proporciones decimales entre 0 y 1 | Contexto y candidatos de ML sujetos a validación temporal |
-| `dept_no_formal_care` | Proporción decimal entre 0 y 1 | Contexto y candidato exploratorio de ML por el tamaño reducido en algunos departamentos |
-
-Al leer el CSV con pandas, usar `dtype={"municipality_code": "string", "health_sites": "Int64"}`.
-Las cifras ECV repetidas entre municipios son una sola estimación por
-departamento. Los indicadores no deben interpretarse como mediciones de cada
-municipio ni de sus habitantes.
+The command uses the existing `data/processed/municipality_delay.csv` for
+compatibility validation. It downloads official inputs on first use and
+caches them under `data/raw/`, which Git ignores. Subsequent runs reuse the
+cache. The source portals can update their downloads. Repeated builds from
+the same source files produce the same output. Preserve the municipality code
+and nullable site count when reading the CSV in pandas with
+`dtype={"municipality_code": "string", "health_sites": "Int64"}`.
