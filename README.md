@@ -8,8 +8,8 @@ dónde y cómo intervenir primero.
 
 Proyecto del equipo **ctrl+HER** · Hackathon Loka × WIE ICESI 2026.
 
-> **Estado:** en construcción. La auditoría de datos está hecha. Los modelos, la aplicación
-> y las instrucciones de ejecución se agregarán cuando estén probados.
+> **Estado:** en construcción. La auditoría de datos y la comparación de modelos están hechas.
+> La aplicación se agregará cuando esté probada.
 
 ## El problema
 
@@ -91,6 +91,11 @@ Los datos de la ECV describen al departamento. **No se atribuyen a un municipio 
 
 Se presentará el método que mejor funcione, aunque sea la referencia histórica.
 
+**Resultado:** ganó la referencia histórica. Ningún modelo mejoró a la vez el error y el orden de
+los municipios en 2025. Los 20 municipios que elige tuvieron 67.8 % de consulta tardía en 2025,
+frente a 46.5 % al elegir por número de casos. El detalle está en la
+[evaluación de modelos](docs/model_evaluation.md).
+
 ## Límites
 
 - Los resultados muestran **asociaciones, no causas**.
@@ -108,11 +113,14 @@ Necesitas Python 3.13 y al menos 1 GB libre. En Windows:
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m dengue_equity.sivigila
+.venv\Scripts\python -m dengue_equity.models
 .venv\Scripts\python -m pytest
 ```
 
 En macOS o Linux, usa `.venv/bin/python`. El comando `dengue_equity.sivigila` descarga SIVIGILA, crea
-`municipality_delay.csv` y actualiza el [informe de calidad](docs/data_quality.md).
+`municipality_delay.csv` y actualiza el [informe de calidad](docs/data_quality.md). El comando
+`dengue_equity.models` compara los métodos, crea `municipality_ranking.csv` y `model_metrics.csv`
+y actualiza la [evaluación de modelos](docs/model_evaluation.md). Tarda alrededor de un minuto.
 
 ## Contrato de datos
 
