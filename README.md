@@ -102,7 +102,7 @@ Se presentará el método que mejor funcione, aunque sea la referencia históric
 
 ## Reproducir los datos
 
-Necesitas Python 3.13 y unos 300 MB libres. En Windows:
+Necesitas Python 3.13 y al menos 1 GB libre. En Windows:
 
 ```powershell
 python -m venv .venv
