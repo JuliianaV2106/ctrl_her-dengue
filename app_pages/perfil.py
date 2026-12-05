@@ -14,7 +14,10 @@ DEPARTMENT_LABELS = {
     "dept_perceived_poverty": "Hogares que se consideran pobres",
     "dept_uninsured": "Personas sin afiliación a salud",
     "dept_poor_insurance_service": "Afiliados que califican mal el servicio de su entidad de salud",
-    "dept_no_formal_care": "Personas que no buscaron atención formal ante un problema de salud reciente",
+    "dept_no_formal_care": (
+        "Personas cuya acción principal ante un problema de salud reciente sin hospitalización "
+        "fue distinta de acudir a atención formal"
+    ),
 }
 
 days, min_cases = filters()
@@ -87,11 +90,13 @@ dept_columns = [c for c in context.columns if c.startswith("dept_")]
 if dept_columns:
     st.markdown("**Contexto departamental (ECV). No describe al municipio.**")
     values = chosen[dept_columns]
-    st.dataframe(
-        pd.DataFrame({"Indicador": [DEPARTMENT_LABELS.get(c, c) for c in dept_columns],
-                      "Valor": [pct(v) if pd.notna(v) else "Sin dato" for v in values]}),
-        hide_index=True,
-    )
+    labels = [
+        DEPARTMENT_LABELS.get(c, c.removeprefix("dept_").replace("_", " ").capitalize()) for c in dept_columns
+    ]
+    # A static table wraps long labels instead of cutting them.
+    st.table(pd.DataFrame(
+        {"Valor": [pct(v) if pd.notna(v) else "Sin dato" for v in values]}, index=pd.Index(labels, name="Indicador")
+    ))
 
 st.subheader("Estrategias sugeridas")
 table = app_data.municipality_table(delay, days)
