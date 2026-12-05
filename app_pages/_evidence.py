@@ -76,6 +76,13 @@ def priority_summary(delay, ranking, metrics):
                 f"{app_data.format_count(late)} consultas tardías de {app_data.format_count(total)} casos "
                 f"observados en 2025 · {covered} de {app_evidence.TOP_K} municipios con dato."
             )
+    (_, late_hist, total_hist, _), (_, late_vol, total_vol, _) = results
+    points = f"{(late_hist / total_hist - late_vol / total_vol) * 100:+.1f}".replace(".", ",")
+    st.caption(
+        f"Diferencia: {points} puntos porcentuales en la proporción de consulta tardía. "
+        "La priorización por volumen reúne más consultas tardías en términos absolutos "
+        f"({app_data.format_count(late_vol)} frente a {app_data.format_count(late_hist)})."
+    )
     st.caption(
         "Comparación nacional retrospectiva del top 20 a cuatro días. Los municipios sin desenlace publicado "
         "se excluyen del denominador. Los conteos son consultas observadas."

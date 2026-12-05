@@ -4,7 +4,7 @@ import pydeck as pdk
 import streamlit as st
 
 from app_pages._common import PERIOD_LABELS, chosen_profile, get, minimum, pct, pct_or_missing, threshold
-from app_pages._strategies import recommendations
+from app_pages._strategies import municipality_table, recommendations
 from dengue_equity import app_data
 
 SHARE_LABELS = {
@@ -30,7 +30,22 @@ chosen = options.set_index("municipality_code").loc[code]
 name, department = chosen["municipality"], chosen["department"]
 st.header(f"{name} · {department}")
 st.caption(f"DIVIPOLA {code} · consulta tardía desde {days} días")
-if st.button("Ver estrategias del municipio"):
+table = municipality_table(delay, days)
+eligible = app_data.filter_min_cases(table, min_cases)
+all_rows = delay[delay["municipality_code"] == code]
+case_total = int(all_rows["cases"].sum()) if not all_rows.empty else None
+pooled = table[table["municipality_code"] == code]
+pooled_rate = pooled["late_rate"].iloc[0] if not pooled.empty else pd.NA
+active_signals = sum(
+    item.status == "active"
+    for item in app_data.signal_evidence(code, table, context, eligible, case_total)
+)
+summary = st.columns(4)
+summary[0].metric("Consulta tardía 2024–2025", pct_or_missing(pooled_rate))
+summary[1].metric("Casos notificados 2024–2025", app_data.format_count(case_total))
+summary[2].metric("Sedes REPS", app_data.format_count(chosen["health_sites"]))
+summary[3].metric("Estrategias con señal activa", str(active_signals))
+if st.button("Ver estrategias del municipio", type="primary"):
     st.session_state["filter_strategy_mode"] = "Por municipio"
     st.switch_page("app_pages/estrategias.py")
 
@@ -68,7 +83,7 @@ st.altair_chart(
         x=alt.X("Periodo:N", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("Consulta tardía:Q", axis=alt.Axis(format="%"), scale=alt.Scale(zero=False)),
         color=alt.Color(
-            "Territorio:N", scale=alt.Scale(domain=domain, range=["#B3261E", "#9AA0A6", "#3C4043"]),
+            "Territorio:N", scale=alt.Scale(domain=domain, range=["#0F5E78", "#9AA0A6", "#3C4043"]),
             legend=alt.Legend(orient="bottom", labelLimit=0, title=None),
         ),
         tooltip=["Periodo", "Territorio", alt.Tooltip("Etiqueta:N", title="Consulta tardía")],
@@ -81,11 +96,11 @@ neighbours = options.dropna(subset=["latitude", "longitude"]).assign(
 if not neighbours.empty and pd.notna(chosen["latitude"]) and pd.notna(chosen["longitude"]):
     st.markdown(f"**{name} en {department}**")
     grey = neighbours[~neighbours["selected"]]
-    red = neighbours[neighbours["selected"]]
+    selected = neighbours[neighbours["selected"]]
     layers = [
         pdk.Layer("ScatterplotLayer", data, get_position=["longitude", "latitude"], get_radius=radius,
                   get_fill_color=color, radius_min_pixels=pixels, pickable=True)
-        for data, radius, color, pixels in ((grey, 4000, [154, 160, 166, 180], 4), (red, 9000, [179, 38, 30, 230], 8))
+        for data, radius, color, pixels in ((grey, 4000, [154, 160, 166, 180], 4), (selected, 9000, [15, 94, 120, 230], 8))
     ]
     st.pydeck_chart(
         pdk.Deck(
