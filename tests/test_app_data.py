@@ -30,6 +30,13 @@ def test_load_prefers_processed_and_reports_sample(tmp_path):
     assert not is_sample and len(data) == 4
 
 
+def test_production_load_fails_when_only_example_exists(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    write(tmp_path / "sample", "municipality_delay", DELAY)
+    with pytest.raises(FileNotFoundError, match="municipality_delay.csv"):
+        app_data.load("municipality_delay", tmp_path / "processed")
+
+
 def test_load_rejects_missing_columns(tmp_path):
     write(tmp_path, "municipality_delay", DELAY.drop(columns="late_4"))
     with pytest.raises(ValueError, match="late_4"):
@@ -102,3 +109,21 @@ def test_format_count():
     assert app_data.format_count(10056) == "10.056"
     assert app_data.format_count(10056.0) == "10.056"
     assert app_data.format_count(float("nan")) == "Sin dato"
+
+
+def test_load_reports_invalid_counts(tmp_path):
+    write(tmp_path, "municipality_delay", DELAY.assign(late_5=500))
+    with pytest.raises(ValueError, match="conteos de demora"):
+        app_data.load("municipality_delay", tmp_path)
+
+
+def test_signal_evidence_distinguishes_absence_from_ineligibility():
+    table = app_data.municipality_table(DELAY, 4)
+    eligible = app_data.filter_min_cases(table, 50)
+    context = pd.DataFrame({"municipality_code": ["05001", "08001"], "health_sites": [8, float("nan")]})
+    results = {item.code: item for item in app_data.signal_evidence("08001", table, context, eligible, 20)}
+    assert results["late_rate_high"].status == "below_minimum"
+    assert results["late_rate_high"].value == 0.5
+    assert results["few_health_sites"].status == "missing"
+    assert app_data.signal_evidence("00000", table, context, eligible)[0].status == "missing"
+    assert app_data.signal_evidence("05001", table, context, eligible, 150)[0].status == "inactive"

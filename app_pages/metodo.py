@@ -1,24 +1,55 @@
-import re
-
 import streamlit as st
 
-from dengue_equity.app_data import ROOT
-
-README = (ROOT / "README.md").read_text(encoding="utf-8")
-QUALITY = ROOT / "docs" / "data_quality.md"
-
-
-def section(heading: str) -> str:
-    """Body of a README section, up to the next heading of the same or higher level."""
-    level = len(heading) - len(heading.lstrip("#"))
-    match = re.search(rf"^{re.escape(heading)}\n(.*?)(?=^#{{1,{level}}} |\Z)", README, re.S | re.M)
-    return match.group(1).strip() if match else ""
-
+from app_pages._common import get
+from app_pages._evidence import cohort_flow, national_priority, report_link, scientific_read, severity_card
+from dengue_equity import app_evidence
 
 st.title("Método y límites")
-st.markdown("### Criterios\n" + section("### Criterios"))
-st.markdown("### Método\n" + section("## Método"))
-st.markdown("### Límites\n" + section("## Límites"))
-st.divider()
-if QUALITY.exists():
-    st.markdown(re.sub(r"^#", "##", QUALITY.read_text(encoding="utf-8"), flags=re.M))
+st.caption("Alcance epidemiológico, evaluación territorial y evidencia complementaria.")
+
+st.header("Cohorte y publicación")
+delay, _ = get("municipality_delay")
+cohort_flow(delay)
+st.write(
+    "Se analizan casos notificados de dengue y dengue grave de SIVIGILA, 2024–2025. "
+    "El indicador principal mide la proporción que consultó cuatro días o más después del inicio de síntomas. "
+    "Los umbrales de tres y cinco días evalúan la sensibilidad."
+)
+report_link("data_quality.md", "Consultar calidad de datos, exclusiones y sensibilidad")
+
+st.header("Selección del método")
+national_priority()
+st.write(
+    "Se conserva la demora histórica de 2024 como referencia para priorizar proporciones altas en 2025. "
+    "Es transparente y usa información disponible antes del período evaluado. El volumen complementa la decisión "
+    "cuando importa el número de pacientes. El desenlace publicado limita la cobertura del contraste."
+)
+report_link("model_evaluation.md", "Consultar evaluación de modelos y errores")
+
+st.header("Prueba complementaria con ECV 2022")
+controls = scientific_read(app_evidence.ecv_controls)
+labels = {
+    "sivigila": "SIVIGILA",
+    "real_ecv": "ECV real",
+    "shuffled_ecv": "ECV permutada",
+    "department": "Control departamental",
+}
+for variant, label in labels.items():
+    row = controls.loc[variant]
+    mae = f"{row['mae']:.4f}".replace(".", ",")
+    spearman = f"{row['spearman']:.3f}".replace(".", ",")
+    st.write(f"**{label}** · MAE {mae} · Spearman {spearman}")
+st.caption("Random Forest · 4 días · medias sobre 30 semillas. La cobertura y los intervalos se detallan en el informe.")
+st.write(
+    "La ECV real y la permutada muestran un desempeño parecido. El resultado no permite atribuir la mejora al "
+    "contenido social de los indicadores. En producción, los cinco indicadores ECV describen el contexto departamental."
+)
+report_link("ecv_experiment.md", "Consultar experimento ECV y controles departamentales")
+report_link("social_determinants.md", "Consultar fuentes y metodología de los determinantes sociales")
+
+st.header("Gravedad e interpretación")
+severity_card()
+st.info(
+    "Los indicadores y las señales orientan preguntas para las secretarías. Los datos observacionales no "
+    "identifican las causas de la demora ni prueban que una recomendación reduzca complicaciones."
+)

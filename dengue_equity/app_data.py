@@ -1,5 +1,6 @@
 """Data layer for the Streamlit app. Pure pandas, no Streamlit imports."""
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
@@ -11,7 +12,7 @@ SAMPLE_DIR = ROOT / "data" / "sample"
 MIN_PUBLISHED_CASES = 10
 SHARES = ["share_low_strata", "share_subsidized", "share_rural", "share_ethnic"]
 
-# Required columns of the data contract. The context file may add `dept_*` columns.
+# Required columns of the production data contract.
 CONTRACT: dict[str, list[str]] = {
     "municipality_delay": [
         "municipality_code", "period", "cases", "late_3", "late_4", "late_5", *SHARES,
@@ -38,9 +39,9 @@ HIGH_SIGNALS = {
 
 SIGNAL_LABELS = {
     "share_rural_high": "Alta proporción de casos en zona rural",
-    "share_subsidized_high": "Alta proporción de afiliados al régimen subsidiado",
+    "share_subsidized_high": "Alta proporción de casos notificados en el régimen subsidiado",
     "share_low_strata_high": "Alta proporción de casos en estratos 1 y 2",
-    "share_ethnic_high": "Alta proporción de población con pertenencia étnica",
+    "share_ethnic_high": "Alta proporción de casos notificados con pertenencia étnica",
     "few_health_sites": "Pocas sedes de servicios de salud",
     "late_rate_high": "Alta proporción de consulta tardía",
 }
@@ -80,22 +81,67 @@ def has_social_determinants(values: pd.Series) -> pd.Series:
 
 
 def load(
-    name: str, processed_dir: Path = PROCESSED_DIR, sample_dir: Path = SAMPLE_DIR
+    name: str, processed_dir: Path = PROCESSED_DIR, sample_dir: Path | None = None
 ) -> tuple[pd.DataFrame, bool]:
-    """Read a contract file from processed data, or from sample data if it is missing.
+    """Read production data. Example data requires an explicit directory.
 
     Returns the table and whether it comes from the sample folder.
     """
     path = processed_dir / f"{name}.csv"
     is_sample = not path.exists()
-    if is_sample:
+    if is_sample and sample_dir is not None:
         path = sample_dir / f"{name}.csv"
     data = pd.read_csv(path, dtype={"municipality_code": str})
-    missing = [column for column in CONTRACT[name] if column not in data.columns]
+    required = CONTRACT[name] + (list(DEPT_LABELS) if name == "municipality_context" else [])
+    missing = [column for column in required if column not in data.columns]
     if missing:
         raise ValueError(f"{path.name} is missing required columns: {', '.join(missing)}")
+    if data.empty:
+        raise ValueError(f"{path.name}: el archivo no contiene filas")
     if "municipality_code" in data.columns:
         data["municipality_code"] = data["municipality_code"].str.strip().str.zfill(5)
+        if not data["municipality_code"].str.fullmatch(r"[0-9]{5}").fillna(False).all():
+            raise ValueError(f"{path.name}: códigos DIVIPOLA inválidos")
+    keys = {
+        "municipality_delay": ["municipality_code", "period"],
+        "municipality_context": ["municipality_code"],
+        "municipality_ranking": ["municipality_code"],
+        "model_metrics": ["method", "social_determinants", "threshold_days", "metric"],
+        "strategies": ["profile_signal"],
+    }[name]
+    if data.duplicated(keys).any():
+        raise ValueError(f"{path.name}: claves duplicadas ({', '.join(keys)})")
+    ranges = {
+        "municipality_delay": {"cases": (1, None), **dict.fromkeys(SHARES, (0, 1)),
+                               **dict.fromkeys(["late_3", "late_4", "late_5"], (0, None))},
+        "municipality_context": {"latitude": (-90, 90), "longitude": (-180, 180),
+                                 "health_sites": (0, None), **dict.fromkeys(DEPT_LABELS, (0, 1))},
+        "municipality_ranking": {"cases_2024": (1, None), "rank": (1, None),
+                                 **dict.fromkeys(["late_rate_2024", "predicted_late_rate", "observed_late_rate_2025"], (0, 1))},
+        "model_metrics": {"threshold_days": (3, 5)},
+        "strategies": {},
+    }[name]
+    for column, (lower, upper) in ranges.items():
+        values = pd.to_numeric(data[column], errors="coerce")
+        invalid = (data[column].notna() & values.isna()) | values.lt(lower)
+        if upper is not None:
+            invalid |= values.gt(upper)
+        if invalid.any():
+            raise ValueError(f"{path.name}: valores inválidos en {column}")
+        data[column] = values
+    required_values = {
+        "municipality_delay": ["cases", "late_3", "late_4", "late_5", "period"],
+        "municipality_context": ["municipality", "department"],
+        "municipality_ranking": ["cases_2024", "rank", "late_rate_2024", "predicted_late_rate"],
+        "model_metrics": ["method", "threshold_days", "metric"],
+        "strategies": CONTRACT["strategies"],
+    }[name]
+    if data[required_values].isna().any().any():
+        raise ValueError(f"{path.name}: faltan valores obligatorios")
+    if name == "municipality_delay" and (
+        (data["late_5"] > data["late_4"]) | (data["late_4"] > data["late_3"]) | (data["late_3"] > data["cases"])
+    ).any():
+        raise ValueError(f"{path.name}: conteos de demora incompatibles con los casos publicados")
     return data, is_sample
 
 
@@ -145,27 +191,46 @@ def municipality_table(delay: pd.DataFrame, days: int, period: str | None = None
         code: {"cases": group["cases"].sum(), f"late_{days}": group[f"late_{days}"].sum(), **weighted_shares(group)}
         for code, group in data.groupby("municipality_code")
     }
-    table = pd.DataFrame.from_dict(rows, orient="index").rename_axis("municipality_code")
+    columns = ["cases", f"late_{days}", *SHARES]
+    table = pd.DataFrame.from_dict(rows, orient="index").reindex(columns=columns).rename_axis("municipality_code")
     return add_late_rate(suppress_small(table), days).reset_index()
 
 
-def municipality_signals(code: str, table: pd.DataFrame, context: pd.DataFrame) -> list[str]:
-    """Signals that describe a municipality compared with the rest of `table`.
+@dataclass(frozen=True)
+class Signal:
+    code: str
+    value: float | None
+    cutoff: float | None
+    status: str
 
-    A `*_high` signal means the value is above the 75th percentile of `table`. `few_health_sites`
-    means health_sites is in the bottom quartile of `context`.
-    """
-    signals = []
+
+def signal_evidence(code, table, context, eligible, known_cases=None):
+    """Assess the existing quartile rules and preserve the reason for each inactive signal."""
     row = table[table["municipality_code"] == code]
-    if not row.empty:
-        for signal, column in HIGH_SIGNALS.items():
-            value = row[column].iloc[0]
-            if pd.notna(value) and value > table[column].quantile(0.75):
-                signals.append(signal)
+    known_cases = None if known_cases is None or pd.isna(known_cases) else known_cases
+    signals = []
+    for signal, column in HIGH_SIGNALS.items():
+        value = None if row.empty or pd.isna(row[column].iloc[0]) else float(row[column].iloc[0])
+        quantile = eligible[column].quantile(0.75)
+        cutoff = None if pd.isna(quantile) else float(quantile)
+        if known_cases is not None and code not in eligible["municipality_code"].values:
+            status = "below_minimum"
+        elif value is None or cutoff is None:
+            status = "missing"
+        else:
+            status = "active" if value > cutoff else "inactive"
+        signals.append(Signal(signal, value, cutoff, status))
     sites = context.set_index("municipality_code")["health_sites"]
-    if code in sites.index and sites[code] <= sites.quantile(0.25):
-        signals.append("few_health_sites")
+    value, cutoff = sites.get(code), sites.quantile(0.25)
+    value = None if pd.isna(value) else float(value)
+    cutoff = None if pd.isna(cutoff) else float(cutoff)
+    status = "missing" if value is None or cutoff is None else ("active" if value <= cutoff else "inactive")
+    signals.append(Signal("few_health_sites", value, cutoff, status))
     return signals
+
+
+def municipality_signals(code: str, table: pd.DataFrame, context: pd.DataFrame) -> list[str]:
+    return [item.code for item in signal_evidence(code, table, context, table) if item.status == "active"]
 
 
 def match_strategies(strategies: pd.DataFrame, signals: list[str]) -> pd.DataFrame:
