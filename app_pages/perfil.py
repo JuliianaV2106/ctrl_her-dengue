@@ -20,9 +20,14 @@ sample_notice("municipality_delay", "municipality_context", "strategies")
 st.title("Perfil municipal")
 context = context.assign(department_code=app_data.department_code(context["municipality_code"]))
 analysed = context[context["municipality_code"].isin(delay["municipality_code"])]
-department = st.selectbox("Departamento", sorted(analysed["department"].dropna().unique()))
+# Open on the municipality with the most cases, so the first view shows a full series.
+busiest = analysed.set_index("municipality_code").loc[delay.groupby("municipality_code")["cases"].sum().idxmax()]
+departments = sorted(analysed["department"].dropna().unique())
+department = st.selectbox("Departamento", departments, index=departments.index(busiest["department"]))
 options = analysed[analysed["department"] == department].sort_values("municipality")
-name = st.selectbox("Municipio", options["municipality"])
+names = options["municipality"].tolist()
+default = names.index(busiest["municipality"]) if busiest["municipality"] in names else 0
+name = st.selectbox("Municipio", names, index=default)
 chosen = options[options["municipality"] == name].iloc[0]
 code, dept_code = chosen["municipality_code"], chosen["department_code"]
 
@@ -55,11 +60,14 @@ chart = pd.concat([
 ])
 chart["Etiqueta"] = chart["Consulta tardía"].map(pct)
 st.altair_chart(
-    alt.Chart(chart).mark_line(point=True).encode(
+    alt.Chart(chart).mark_line(point=alt.OverlayMarkDef(size=60)).encode(
         strokeWidth=alt.condition(alt.datum.Territorio == name, alt.value(4), alt.value(2)),
         x=alt.X("Periodo:N", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("Consulta tardía:Q", axis=alt.Axis(format="%"), scale=alt.Scale(zero=False)),
-        color=alt.Color("Territorio:N", scale=alt.Scale(domain=domain, range=["#B3261E", "#9AA0A6", "#3C4043"])),
+        color=alt.Color(
+            "Territorio:N", scale=alt.Scale(domain=domain, range=["#B3261E", "#9AA0A6", "#3C4043"]),
+            legend=alt.Legend(orient="bottom", labelLimit=0, title=None),
+        ),
         tooltip=["Periodo", "Territorio", alt.Tooltip("Etiqueta:N", title="Consulta tardía")],
     ),
     width="stretch",
