@@ -105,16 +105,29 @@ def sample_ranking(rng: np.random.Generator, delay: pd.DataFrame, min_cases: int
 
 
 def sample_metrics() -> pd.DataFrame:
-    """Plausible, invented metrics for each method and threshold."""
-    found = {"historical": 520, "logistic_regression": 540, "random_forest": 555}
-    auc = {"historical": 0.78, "logistic_regression": 0.80, "random_forest": 0.82}
+    """Plausible, invented metrics in the format of the real model_metrics.csv."""
+    # method -> (social_determinants options, top_late_rate_2025 at 4 days)
+    methods = {
+        "case_volume": ([False], 0.46), "historical_delay": ([False], 0.68),
+        "logistic_regression": ([False, True], 0.63), "random_forest": ([False, True], 0.65),
+    }
     rows = []
-    for method in found:
-        for social in ([False] if method == "historical" else [False, True]):
-            for days, scale in ((3, 1.3), (4, 1.0), (5, 0.6)):
-                bonus = 1.04 if social else 1.0
-                rows.append([method, social, days, "late_patients_found_top20", round(found[method] * scale * bonus)])
-                rows.append([method, social, days, "auc", round(auc[method] * bonus - (days - 4) * 0.01, 3)])
+    for method, (options, rate) in methods.items():
+        for social in options:
+            for days, shift in ((3, 0.12), (4, 0.0), (5, -0.12)):
+                bonus = 0.01 if social else 0.0
+                top_rate = round(rate + shift + bonus, 4)
+                values = {
+                    "mae": round(0.085 - bonus - (0.01 if method in ("logistic_regression", "random_forest") else 0), 4),
+                    "spearman": round(0.62 + bonus * 3 + (0.02 if method == "random_forest" else 0), 4),
+                    "municipalities": 442.0,
+                    "top_late_rate_2024": round(top_rate + 0.02, 4),
+                    "top_late_rate_2025": top_rate,
+                    "top_late_patients_2025": float(round(top_rate * 3000)),
+                    "top_without_2025_data": 1.0,
+                    "train_mae": round(0.085 - bonus, 4),
+                }
+                rows += [[method, social, days, metric, value] for metric, value in values.items()]
     return pd.DataFrame(rows, columns=["method", "social_determinants", "threshold_days", "metric", "value"])
 
 

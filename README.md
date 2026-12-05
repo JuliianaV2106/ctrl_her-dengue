@@ -8,8 +8,8 @@ dónde y cómo intervenir primero.
 
 Proyecto del equipo **ctrl+HER** · Hackathon Loka × WIE ICESI 2026.
 
-> **Estado:** en construcción. La auditoría de datos está hecha. Los modelos, la aplicación
-> y las instrucciones de ejecución se agregarán cuando estén probados.
+> **Estado:** en construcción. La auditoría de datos y la comparación de modelos están hechas.
+> La aplicación se agregará cuando esté probada.
 
 ## El problema
 
@@ -39,8 +39,8 @@ demora se analiza como una **desigualdad entre territorios** y no como un descui
 |---|---|---|---|
 | Social y económica | Estrato, zona, pertenencia étnica | Municipio, agregadas desde SIVIGILA | Disponibles |
 | Sanitaria | Régimen de salud | Municipio, agregada desde SIVIGILA | Disponible |
-| Sanitaria | Sedes de servicios de salud (REPS) | Municipio | Disponible, solo como contexto |
-| Psicosocial y condiciones de vida | Encuesta de Calidad de Vida (ECV, DANE) | Departamento | Por revisar |
+| Sanitaria | Sedes de servicios de salud (REPS 2026) | Entidad de nivel municipal | Solo para el perfil territorial |
+| Social, económica y sanitaria | Ingresos insuficientes, pobreza percibida, afiliación, valoración del servicio y búsqueda de atención (ECV 2022) | Departamento | Disponibles en el perfil y como candidatas para modelos, sujetas a validación temporal |
 
 Los datos de la ECV describen al departamento. **No se atribuyen a un municipio ni a un paciente.**
 
@@ -50,8 +50,8 @@ Los datos de la ECV describen al departamento. **No se atribuyen a un municipio 
 |---|---|
 | [SIVIGILA, INS](https://portalsivigila.ins.gov.co/) | Casos de dengue (210) y dengue grave (220), 2024 y 2025 |
 | [DIVIPOLA, DANE](https://www.datos.gov.co/d/gdxc-w37w) | Códigos y coordenadas de los municipios |
-| [REPS, MinSalud](https://www.datos.gov.co/d/c36g-9fc2) | Sedes de servicios de salud |
-| ECV, DANE | Contexto departamental, por revisar |
+| [REPS, MinSalud](https://www.datos.gov.co/d/c36g-9fc2) | Sedes inscritas al 12 de marzo de 2026 para el perfil territorial |
+| [ECV 2022, DANE](https://microdatos.dane.gov.co/index.php/catalog/793/get-microdata) | Cinco indicadores departamentales ponderados |
 
 ### Auditoría de SIVIGILA
 
@@ -91,6 +91,11 @@ Los datos de la ECV describen al departamento. **No se atribuyen a un municipio 
 
 Se presentará el método que mejor funcione, aunque sea la referencia histórica.
 
+**Resultado:** ganó la referencia histórica. Ningún modelo mejoró a la vez el error y el orden de
+los municipios en 2025. Los 20 municipios que elige tuvieron 67.8 % de consulta tardía en 2025,
+frente a 46.5 % al elegir por número de casos. El detalle está en la
+[evaluación de modelos](docs/model_evaluation.md).
+
 ## Límites
 
 - Los resultados muestran **asociaciones, no causas**.
@@ -108,11 +113,30 @@ Necesitas Python 3.13 y al menos 1 GB libre. En Windows:
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m dengue_equity.sivigila
+.venv\Scripts\python -m dengue_equity.models
 .venv\Scripts\python -m pytest
 ```
 
 En macOS o Linux, usa `.venv/bin/python`. El comando `dengue_equity.sivigila` descarga SIVIGILA, crea
-`municipality_delay.csv` y actualiza el [informe de calidad](docs/data_quality.md).
+`municipality_delay.csv` y actualiza el [informe de calidad](docs/data_quality.md). El comando
+`dengue_equity.models` compara los métodos, crea `municipality_ranking.csv` y `model_metrics.csv`
+y actualiza la [evaluación de modelos](docs/model_evaluation.md). Tarda alrededor de un minuto.
+
+### Contexto territorial
+
+Desde la raíz del repositorio, con el entorno anterior y el
+`data/processed/municipality_delay.csv` incluido en el repositorio:
+
+```powershell
+.venv\Scripts\python -m dengue_equity.municipality_context
+.venv\Scripts\python -m pytest
+```
+
+En macOS o Linux, usa `.venv/bin/python` para ambos comandos. El generador
+descarga DIVIPOLA, REPS 2026 y ECV 2022 en `data/raw/`, comprueba la
+compatibilidad con SIVIGILA y genera `data/processed/municipality_context.csv`.
+Las ejecuciones posteriores reutilizan las descargas locales.
+Consulta la [metodología y el diccionario de columnas](docs/social_determinants.md).
 
 ## Contrato de datos
 
@@ -122,7 +146,7 @@ Permite trabajar en paralelo. Los archivos van en `data/processed/` y se unen po
 | Archivo | Columnas |
 |---|---|
 | `municipality_delay.csv` | `municipality_code`, `period` (`2024H1`, `2024H2`, `2025`), `cases`, `late_3`, `late_4`, `late_5`, `share_low_strata`, `share_subsidized`, `share_rural`, `share_ethnic` |
-| `municipality_context.csv` | `municipality_code`, `municipality`, `department`, `latitude`, `longitude`, `health_sites`, columnas de la ECV con prefijo `dept_` |
+| `municipality_context.csv` | `municipality_code`, `municipality`, `department`, `latitude`, `longitude`, `health_sites`, `dept_income_insufficient`, `dept_perceived_poverty`, `dept_uninsured`, `dept_poor_insurance_service`, `dept_no_formal_care` |
 | `municipality_ranking.csv` | `municipality_code`, `cases_2024`, `late_rate_2024`, `predicted_late_rate`, `observed_late_rate_2025`, `rank` |
 | `model_metrics.csv` | `method`, `social_determinants`, `threshold_days`, `metric`, `value` |
 | `strategies.csv` | `barrier`, `profile_signal`, `intervention`, `message`, `source` |
@@ -133,9 +157,10 @@ residencia.
 
 ## Cómo colaborar
 
-1. Toma un issue y crea una rama corta desde `main`.
+1. Toma un issue y crea una rama corta desde `dev`.
 2. Escribe commits, issues y Pull Requests en inglés.
-3. Abre un Pull Request y pide una revisión. No subas cambios directamente a `main`.
+3. Abre un Pull Request hacia `dev` y pide una revisión. No subas cambios directamente a `dev` ni a `main`.
+4. `main` es la versión estable y la que usa la aplicación publicada. Solo recibe cambios desde `dev`.
 
 [msf]: https://medicalguidelines.msf.org/en/viewport/CG/english/dengue-16690007.html
 [dss]: https://www.who.int/health-topics/social-determinants-of-health

@@ -1,8 +1,9 @@
 import altair as alt
 import pandas as pd
+import pydeck as pdk
 import streamlit as st
 
-from app_pages._common import PERIOD_LABELS, filters, get, pct, sample_notice
+from app_pages._common import PERIOD_LABELS, filters, get, pct, pct_or_missing, sample_notice
 from dengue_equity import app_data
 
 SHARE_LABELS = {
@@ -45,43 +46,68 @@ for col, row in zip(cols, mine.itertuples()):
         f"{delta * 100:+.1f} puntos frente al país".replace(".", ","), delta_color="inverse",
     )
 
+department_label = f"{department} (departamento)"
+domain = [name, department_label, "Colombia"]
 chart = pd.concat([
     pd.DataFrame({"Periodo": mine["period"], "Territorio": name, "Consulta tardía": mine["late_rate"]}),
-    pd.DataFrame({"Periodo": list(regional), "Territorio": f"{department} (departamento)", "Consulta tardía": list(regional.values())}),
+    pd.DataFrame({"Periodo": list(regional), "Territorio": department_label, "Consulta tardía": list(regional.values())}),
     pd.DataFrame({"Periodo": list(national), "Territorio": "Colombia", "Consulta tardía": list(national.values())}),
 ])
+chart["Etiqueta"] = chart["Consulta tardía"].map(pct)
 st.altair_chart(
     alt.Chart(chart).mark_line(point=True).encode(
+        strokeWidth=alt.condition(alt.datum.Territorio == name, alt.value(4), alt.value(2)),
         x=alt.X("Periodo:N", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("Consulta tardía:Q", axis=alt.Axis(format="%"), scale=alt.Scale(zero=False)),
-        color=alt.Color("Territorio:N", scale=alt.Scale(range=["#B3261E", "#E39A94", "#6B6B6B"])),
-        tooltip=["Periodo", "Territorio", alt.Tooltip("Consulta tardía:Q", format=".1%")],
+        color=alt.Color("Territorio:N", scale=alt.Scale(domain=domain, range=["#B3261E", "#9AA0A6", "#3C4043"])),
+        tooltip=["Periodo", "Territorio", alt.Tooltip("Etiqueta:N", title="Consulta tardía")],
     ),
     width="stretch",
 )
+
+neighbours = options.dropna(subset=["latitude", "longitude"]).assign(
+    selected=lambda d: d["municipality_code"] == code)
+if not neighbours.empty and pd.notna(chosen["latitude"]) and pd.notna(chosen["longitude"]):
+    st.markdown(f"**{name} en {department}**")
+    grey = neighbours[~neighbours["selected"]]
+    red = neighbours[neighbours["selected"]]
+    layers = [
+        pdk.Layer("ScatterplotLayer", data, get_position=["longitude", "latitude"], get_radius=radius,
+                  get_fill_color=color, radius_min_pixels=pixels, pickable=True)
+        for data, radius, color, pixels in ((grey, 4000, [154, 160, 166, 180], 4), (red, 9000, [179, 38, 30, 230], 8))
+    ]
+    st.pydeck_chart(
+        pdk.Deck(
+            layers=layers, map_provider="carto", map_style="light", tooltip={"text": "{municipality}"},
+            initial_view_state=pdk.ViewState(latitude=chosen["latitude"], longitude=chosen["longitude"], zoom=7),
+        ),
+        height=300,
+    )
 
 st.subheader("Condiciones del municipio")
 profile = pd.DataFrame({
     "Municipio": app_data.weighted_shares(delay[delay["municipality_code"] == code]),
     "Promedio nacional": app_data.weighted_shares(delay),
-}) * 100
+})
 profile.index = profile.index.map(SHARE_LABELS)
-st.dataframe(
-    profile, width="stretch",
-    column_config={c: st.column_config.NumberColumn(c, format="%.1f%%") for c in profile.columns},
+st.dataframe(profile.map(pct_or_missing), width="stretch")
+st.metric("Sedes de salud inscritas en REPS", app_data.format_count(chosen["health_sites"]))
+st.caption(
+    "Las sedes incluyen hospitales, consultorios de profesionales independientes y transporte especial "
+    "de pacientes, por eso las ciudades grandes tienen cifras muy altas (Medellín tiene 10.056). "
+    "Úsese solo como contexto, no como medida de acceso."
 )
-st.metric("Sedes de servicios de salud (REPS)", int(chosen["health_sites"]) if pd.notna(chosen["health_sites"]) else "Sin dato")
-st.caption("Las sedes de salud se muestran solo como contexto. Los porcentajes salen de los casos reportados en SIVIGILA.")
+st.caption("Los porcentajes de esta sección salen de los casos reportados en SIVIGILA.")
 
 dept_columns = [c for c in context.columns if c.startswith("dept_")]
 if dept_columns:
-    st.markdown("**Contexto departamental (ECV). No describe al municipio.**")
-    values = chosen[dept_columns]
-    st.dataframe(
-        pd.DataFrame({"Indicador": [c.removeprefix("dept_").replace("_", " ").capitalize() for c in dept_columns],
-                      "Valor": values.to_numpy()}),
-        hide_index=True,
-    )
+    st.markdown("**Contexto departamental (ECV)**")
+    st.caption("Encuesta de Calidad de Vida 2022 (DANE). Describe al departamento, no al municipio.")
+    labels = [app_data.dept_label(c) for c in dept_columns]
+    # A static table wraps long labels instead of cutting them.
+    st.table(pd.DataFrame(
+        {"Valor": [pct_or_missing(chosen[c]) for c in dept_columns]}, index=pd.Index(labels, name="Indicador")
+    ))
 
 st.subheader("Estrategias sugeridas")
 table = app_data.municipality_table(delay, days)
@@ -95,6 +121,7 @@ else:
     for row in matches.itertuples():
         with st.container(border=True):
             st.markdown(f"**{row.barrier}**")
+            st.write(f"Cuándo aplica: {app_data.signal_label(row.profile_signal)}")
             st.write(f"Intervención: {row.intervention}")
             st.write(f"Mensaje comunitario: \"{row.message}\"")
             st.caption(f"Fuente: {row.source}")
