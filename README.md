@@ -8,8 +8,7 @@ dónde y cómo intervenir primero.
 
 Proyecto del equipo **ctrl+HER** · Hackathon Loka × WIE ICESI 2026.
 
-> **Estado:** en construcción. La auditoría de datos y la comparación de modelos están hechas.
-> La aplicación se agregará cuando esté probada.
+> **Aplicación:** [https://ctrlher-dengue-ci3bfmuqeh8gtrezywoxnc.streamlit.app/](https://ctrlher-dengue-ci3bfmuqeh8gtrezywoxnc.streamlit.app/)
 
 ## El problema
 
@@ -22,12 +21,15 @@ Las herramientas de alerta existentes se concentran en anticipar cuándo aumenta
 DengueEquity busca complementarlas con una pregunta distinta: ¿en qué territorios se consulta
 más tarde y qué condiciones acompañan esa demora?
 
-## Qué hará
+## Qué hace
 
-- **Mapa** de municipios según su proporción de consulta tardía.
-- **Ranking municipal** para priorizar con recursos limitados.
+- **Mapa** de municipios según su proporción de consulta tardía, con filtro por departamento.
+- **Ranking municipal** para priorizar con recursos limitados, y comparación de métodos.
 - **Perfil territorial** con condiciones sociales, económicas y de acceso a salud.
 - **Estrategias diferenciadas** de intervención y comunicación, según la barrera probable.
+
+Los umbrales de consulta tardía (3, 4 o 5 días) y el mínimo de casos por municipio se eligen en
+la barra lateral. Nunca se muestran grupos de menos de 10 casos.
 
 ## Fundamento: Determinantes Sociales de la Salud
 
@@ -105,6 +107,24 @@ frente a 46.5 % al elegir por número de casos. El detalle está en la
 - La evaluación es retrospectiva: 2025 es el último año cerrado de SIVIGILA.
 - No es una herramienta de diagnóstico ni reemplaza la atención médica.
 
+## Ejecutar la aplicación
+
+La versión publicada se actualiza sola con cada cambio en `main`. Para ejecutarla en tu equipo,
+con Python 3.13 y desde la raíz del repositorio:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m streamlit run app.py
+```
+
+En macOS o Linux, usa `.venv/bin/python`. La aplicación abre en `http://localhost:8501` y usa los
+archivos de `data/processed/`. No necesita volver a generar los datos.
+
+Si falta un archivo del contrato de datos, la aplicación usa la versión de ejemplo de
+`data/sample/` y lo avisa en la página. `python -m dengue_equity.make_sample` regenera esos
+ejemplos.
+
 ## Reproducir los datos
 
 Necesitas Python 3.13 y al menos 1 GB libre. En Windows:
@@ -150,6 +170,11 @@ Permite trabajar en paralelo. Los archivos van en `data/processed/` y se unen po
 | `municipality_ranking.csv` | `municipality_code`, `cases_2024`, `late_rate_2024`, `predicted_late_rate`, `observed_late_rate_2025`, `rank` |
 | `model_metrics.csv` | `method`, `social_determinants`, `threshold_days`, `metric`, `value` |
 | `strategies.csv` | `barrier`, `profile_signal`, `intervention`, `message`, `source` |
+
+En `strategies.csv`, `profile_signal` indica cuándo se sugiere la estrategia en el perfil
+municipal. Los valores posibles son `late_rate_high`, `share_rural_high`, `share_subsidized_high`,
+`share_low_strata_high`, `share_ethnic_high` (el municipio está en el cuartil más alto del país
+para esa variable) y `few_health_sites` (está en el cuartil más bajo de sedes de salud).
 
 `late_3`, `late_4` y `late_5` son el número de casos que consultaron a los tres, cuatro y cinco
 días o más. `share_rural` usa la zona donde ocurrió el caso, porque SIVIGILA no informa la zona de
