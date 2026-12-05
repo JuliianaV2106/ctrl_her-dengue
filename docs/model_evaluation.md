@@ -16,7 +16,7 @@ Spearman con el umbral de 4 días. Ningún modelo mejoró a la vez el error y el
 - Ninguna variable, ajuste ni selección de municipios usa 2025. Los hiperparámetros están fijos.
 - Los modelos se ajustan sobre agregados municipales, con los casos tardíos y a tiempo como pesos.
 - **Determinantes sociales:** proporciones de SIVIGILA de estrato 1 y 2, régimen subsidiado, zona rural
-  y pertenencia étnica. REPS no entra porque es de 2026. La ECV no entra porque describe departamentos.
+  y pertenencia étnica. REPS no entra porque es de 2026. La ECV se probó en un [experimento aparte](ecv_experiment.md).
 - Todos los métodos usan la demora pasada. Los modelos también usan el volumen de casos como percentil.
 
 ## Precisión en 2025 (4 días o más)
