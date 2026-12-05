@@ -46,11 +46,14 @@ SIGNAL_LABELS = {
 }
 
 DEPT_LABELS = {
-    "dept_income_insufficient": "Ingresos insuficientes para gastos mínimos (hogares)",
+    "dept_income_insufficient": "Hogares con ingresos insuficientes para los gastos mínimos",
     "dept_perceived_poverty": "Hogares que se consideran pobres",
     "dept_uninsured": "Personas sin afiliación a salud",
-    "dept_poor_insurance_service": "Afiliados que califican mal el servicio de su EPS",
-    "dept_no_formal_care": "Personas que no buscaron atención formal ante un problema de salud",
+    "dept_poor_insurance_service": "Afiliados que califican mal el servicio de su entidad de salud",
+    "dept_no_formal_care": (
+        "Personas cuya acción principal ante un problema de salud reciente sin hospitalización "
+        "fue distinta de acudir a atención formal"
+    ),
 }
 MISSING = "Sin dato"
 

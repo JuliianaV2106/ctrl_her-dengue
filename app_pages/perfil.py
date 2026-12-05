@@ -95,8 +95,9 @@ st.dataframe(
 )
 st.metric("Sedes de salud inscritas en REPS", app_data.format_count(chosen["health_sites"]))
 st.caption(
-    "Incluye consultorios de profesionales independientes, por eso las ciudades grandes tienen cifras muy altas "
-    "(Medellín tiene 10.056). Úsese solo como contexto, no como medida de acceso."
+    "Las sedes incluyen hospitales, consultorios de profesionales independientes y transporte especial "
+    "de pacientes, por eso las ciudades grandes tienen cifras muy altas (Medellín tiene 10.056). "
+    "Úsese solo como contexto, no como medida de acceso."
 )
 st.caption("Los porcentajes de esta sección salen de los casos reportados en SIVIGILA.")
 
@@ -104,11 +105,11 @@ dept_columns = [c for c in context.columns if c.startswith("dept_")]
 if dept_columns:
     st.markdown("**Contexto departamental (ECV)**")
     st.caption("Encuesta de Calidad de Vida 2022 (DANE). Describe al departamento, no al municipio.")
-    st.dataframe(
-        pd.DataFrame({"Indicador": [app_data.dept_label(c) for c in dept_columns],
-                      "Valor": [pct_or_missing(chosen[c]) for c in dept_columns]}),
-        hide_index=True,
-    )
+    labels = [app_data.dept_label(c) for c in dept_columns]
+    # A static table wraps long labels instead of cutting them.
+    st.table(pd.DataFrame(
+        {"Valor": [pct_or_missing(chosen[c]) for c in dept_columns]}, index=pd.Index(labels, name="Indicador")
+    ))
 
 st.subheader("Estrategias sugeridas")
 table = app_data.municipality_table(delay, days)

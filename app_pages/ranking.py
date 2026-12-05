@@ -39,7 +39,7 @@ for column in percent_columns:
 text_columns = ["municipality", "department", "cases_2024"]
 shown[text_columns] = shown[text_columns].astype(object).where(shown[text_columns].notna(), app_data.MISSING)
 st.dataframe(
-    shown, hide_index=True, width="stretch",
+    shown, hide_index=True, width="stretch", placeholder="Sin dato",
     column_config={
         "rank": "Puesto", "municipality": "Municipio", "department": "Departamento",
         "cases_2024": "Casos 2024",
