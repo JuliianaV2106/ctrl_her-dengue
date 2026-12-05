@@ -1,37 +1,32 @@
 import streamlit as st
 
-from app_pages._common import filters, get, pct, sample_notice
+from app_pages._common import get, pct, threshold
+from app_pages._evidence import cohort_flow, national_priority, severity_card
 from dengue_equity import app_data
 
-days, min_cases = filters()
 delay, _ = get("municipality_delay")
-sample_notice("municipality_delay")
 
 st.title("DengueEquity")
-st.subheader("Otros predicen dónde habrá dengue. DengueEquity muestra dónde la consulta médica está llegando tarde.")
-st.write(
-    "Herramienta para que las secretarías municipales y departamentales de salud identifiquen "
-    "desigualdades territoriales en los tiempos de consulta de pacientes con dengue y decidan "
-    "dónde y cómo intervenir primero."
-)
+st.subheader("Consulta oportuna por dengue en Colombia")
+st.write("Identifique territorios prioritarios, comprenda sus condiciones y oriente acciones con el equipo local.")
 
-table = app_data.municipality_table(delay, days)
-cols = st.columns(4)
-cols[0].metric("Casos analizados", f"{int(delay['cases'].sum()):,}".replace(",", "."))
-cols[1].metric(f"Consulta tardía ({days} días o más)", pct(app_data.national_rate(delay, days)))
-cols[2].metric("Municipios analizados", f"{delay['municipality_code'].nunique():,}".replace(",", "."))
-cols[3].metric(f"Municipios con al menos {min_cases} casos", f"{(table['cases'] >= min_cases).sum():,}".replace(",", "."))
+for col, page, label in zip(
+    st.columns(3),
+    ("mapa", "ranking", "estrategias"),
+    ("Explorar el mapa", "Ver prioridades", "Consultar estrategias"),
+):
+    col.page_link(f"app_pages/{page}.py", label=label, width="stretch")
 
-st.markdown(
-    """
-    ### Cómo usar la herramienta
-    1. **Filtros (barra lateral):** elija el umbral de consulta tardía y el mínimo de casos.
-    2. **Mapa:** vea dónde se consulta más tarde.
-    3. **Ranking:** priorice municipios cuando los recursos son limitados.
-    4. **Perfil municipal:** revise las condiciones de un territorio y las estrategias sugeridas.
-    """
-)
-st.info(
-    "Los resultados muestran asociaciones, no causas. Una consulta tardía no demuestra que se haya "
-    "negado la atención. Consulte la página *Método y límites*."
-)
+st.header("De los registros a los datos publicados")
+cohort_flow(delay)
+days = threshold("overview", "Umbral de consulta tardía en los agregados publicados")
+cols = st.columns(3)
+late, total = int(delay[f"late_{days}"].sum()), int(delay["cases"].sum())
+cols[0].metric(f"Consulta tardía · {days} días o más", pct(late / total))
+cols[1].metric("Consultas tardías publicadas", app_data.format_count(late))
+cols[2].metric("Municipios con datos publicados", app_data.format_count(delay["municipality_code"].nunique()))
+st.caption(f"Denominador: {app_data.format_count(total)} casos en los agregados publicados de 2024–2025.")
+
+st.header("Evidencia para decidir")
+national_priority()
+severity_card()

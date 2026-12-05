@@ -2,7 +2,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from app_pages._common import filters, get, pct, pct_or_missing, sample_notice
+from app_pages._common import control, get, minimum, pct, pct_or_missing, show_profile_action, territory_filter, threshold
+from app_pages._evidence import priority_summary
 from dengue_equity import app_data
 
 METHODS = {
@@ -11,26 +12,28 @@ METHODS = {
 }
 SOCIAL = {True: "Con determinantes sociales", False: "Sin determinantes sociales"}
 
-days, min_cases = filters()
 ranking, _ = get("municipality_ranking")
 context, _ = get("municipality_context")
 metrics, _ = get("model_metrics")
-sample_notice("municipality_ranking", "municipality_context", "model_metrics")
 
 st.title("Ranking municipal")
 st.caption(
     "Municipios ordenados por la consulta tardía esperada. El ranking usa el umbral de cuatro días "
-    "y los casos de 2024. El filtro de mínimo de casos de la barra lateral también aplica aquí."
+    "y los casos de 2024. La sensibilidad se consulta por separado, en la comparación nacional."
 )
-department = st.selectbox("Departamento", ["Todos los departamentos", *sorted(context["department"].dropna().unique())])
-top_n = st.number_input("Número de municipios", 5, 100, 20, step=5)
+with st.expander("Filtros del ranking", expanded=True):
+    department = territory_filter(context)
+    min_cases = minimum("ranking", "Mínimo de casos notificados en 2024")
+    top_n = control("number_input", "Cantidad de municipios del ranking", "ranking_count", 20, min_value=5, max_value=100, step=5)
+st.caption(f"Referencia histórica de producción · 4 días · mínimo {min_cases} casos en 2024 · hasta {top_n} municipios")
 
 table = ranking[ranking["cases_2024"] >= min_cases].merge(context, on="municipality_code", how="left")
-if department != "Todos los departamentos":
-    table = table[table["department"] == department]
+if department is not None:
+    table = table[app_data.department_code(table["municipality_code"]) == department]
 table = table.sort_values("rank").head(top_n)
 if table.empty:
     st.info("Ningún municipio de este departamento cumple el mínimo de casos.")
+show_profile_action(table)
 shown = table[["rank", "municipality", "department", "cases_2024", "late_rate_2024",
                "predicted_late_rate", "observed_late_rate_2025"]].copy()
 percent_columns = ["late_rate_2024", "predicted_late_rate", "observed_late_rate_2025"]
@@ -52,10 +55,14 @@ st.download_button(
     "Descargar CSV", table.to_csv(index=False).encode("utf-8"), "ranking_municipal.csv", "text/csv"
 )
 
-st.subheader("Comparación de métodos")
+st.subheader("Comparación nacional de priorización · 4 días")
+delay, _ = get("municipality_delay")
+priority_summary(delay, ranking, metrics)
+st.subheader("Comparación nacional de métodos")
+days = threshold("comparison", "Umbral para el análisis de sensibilidad")
 st.caption(
     f"Porcentaje de consulta tardía ({days} días o más) en 2025 entre los 20 municipios que cada método "
-    "prioriza. Esta comparación es nacional: no cambia con el filtro de departamento."
+    "prioriza. Esta comparación es nacional y usa el top 20 de la evaluación publicada. Los filtros del ranking afectan solo la tabla y su descarga."
 )
 rates = metrics[(metrics["metric"] == "top_late_rate_2025") & (metrics["threshold_days"] == days)].copy()
 if rates.empty:

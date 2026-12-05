@@ -121,9 +121,15 @@ python -m venv .venv
 En macOS o Linux, usa `.venv/bin/python`. La aplicación abre en `http://localhost:8501` y usa los
 archivos de `data/processed/`. No necesita volver a generar los datos.
 
-Si falta un archivo del contrato de datos, la aplicación usa la versión de ejemplo de
-`data/sample/` y lo avisa en la página. `python -m dengue_equity.make_sample` regenera esos
-ejemplos.
+La aplicación carga los CSV de producción de `data/processed/`. Si alguno falta o
+incumple el contrato, la vista afectada muestra un error con el nombre del archivo.
+Los CSV de `data/sample/` se conservan como ejemplos, fuera de la ejecución normal.
+
+Seleccione un departamento en Mapa o Ranking y use **Ver perfil municipal** sobre
+un municipio de los resultados. Desde Perfil, **Ver estrategias del municipio** abre
+las recomendaciones y su evidencia. **Restablecer filtros** limpia el contexto de
+la sesión. El ranking publicado permanece en cuatro días. La sensibilidad del top 20
+se presenta en una comparación nacional separada.
 
 ## Reproducir los datos
 

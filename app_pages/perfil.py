@@ -3,7 +3,8 @@ import pandas as pd
 import pydeck as pdk
 import streamlit as st
 
-from app_pages._common import PERIOD_LABELS, filters, get, pct, pct_or_missing, sample_notice
+from app_pages._common import PERIOD_LABELS, chosen_profile, get, minimum, pct, pct_or_missing, threshold
+from app_pages._strategies import recommendations
 from dengue_equity import app_data
 
 SHARE_LABELS = {
@@ -11,25 +12,27 @@ SHARE_LABELS = {
     "share_rural": "Zona rural", "share_ethnic": "Pertenencia étnica",
 }
 
-days, min_cases = filters()
 delay, _ = get("municipality_delay")
 context, _ = get("municipality_context")
 strategies, _ = get("strategies")
-sample_notice("municipality_delay", "municipality_context", "strategies")
 
 st.title("Perfil municipal")
 context = context.assign(department_code=app_data.department_code(context["municipality_code"]))
 analysed = context[context["municipality_code"].isin(delay["municipality_code"])]
-# Open on the municipality with the most cases, so the first view shows a full series.
-busiest = analysed.set_index("municipality_code").loc[delay.groupby("municipality_code")["cases"].sum().idxmax()]
-departments = sorted(analysed["department"].dropna().unique())
-department = st.selectbox("Departamento", departments, index=departments.index(busiest["department"]))
-options = analysed[analysed["department"] == department].sort_values("municipality")
-names = options["municipality"].tolist()
-default = names.index(busiest["municipality"]) if busiest["municipality"] in names else 0
-name = st.selectbox("Municipio", names, index=default)
-chosen = options[options["municipality"] == name].iloc[0]
-code, dept_code = chosen["municipality_code"], chosen["department_code"]
+with st.expander("Territorio y alcance", expanded=True):
+    dept_code, options, code = chosen_profile(analysed)
+    days = threshold("municipal")
+    min_cases = minimum("strategies", "Mínimo de casos acumulados para las señales SIVIGILA")
+if code is None:
+    st.info("Seleccione un municipio para consultar su perfil. También puede abrirlo desde Mapa o Ranking.")
+    st.stop()
+chosen = options.set_index("municipality_code").loc[code]
+name, department = chosen["municipality"], chosen["department"]
+st.header(f"{name} · {department}")
+st.caption(f"DIVIPOLA {code} · consulta tardía desde {days} días")
+if st.button("Ver estrategias del municipio"):
+    st.session_state["filter_strategy_mode"] = "Por municipio"
+    st.switch_page("app_pages/estrategias.py")
 
 mine = app_data.suppress_small(delay[delay["municipality_code"] == code])
 if mine.empty:
@@ -92,7 +95,7 @@ if not neighbours.empty and pd.notna(chosen["latitude"]) and pd.notna(chosen["lo
         height=300,
     )
 
-st.subheader("Condiciones del municipio")
+st.subheader("Condiciones de los casos notificados")
 profile = pd.DataFrame({
     "Municipio": app_data.weighted_shares(delay[delay["municipality_code"] == code]),
     "Promedio nacional": app_data.weighted_shares(delay),
@@ -102,7 +105,7 @@ st.dataframe(profile.map(pct_or_missing), width="stretch")
 st.metric("Sedes de salud inscritas en REPS", app_data.format_count(chosen["health_sites"]))
 st.caption(
     "Las sedes incluyen hospitales, consultorios de profesionales independientes y transporte especial "
-    "de pacientes, por eso las ciudades grandes tienen cifras muy altas (Medellín tiene 10.056). "
+    "de pacientes. "
     "Úsese solo como contexto, no como medida de acceso."
 )
 st.caption("Los porcentajes de esta sección salen de los casos reportados en SIVIGILA.")
@@ -118,18 +121,4 @@ if dept_columns:
     ))
 
 st.subheader("Estrategias sugeridas")
-table = app_data.municipality_table(delay, days)
-table = app_data.filter_min_cases(table, min_cases)
-signals = app_data.municipality_signals(code, table, context)
-matches = app_data.match_strategies(strategies, signals)
-if matches.empty:
-    st.info("Con los filtros actuales, este municipio no coincide con ninguna estrategia.")
-else:
-    st.caption("Barreras probables según el perfil. Son hipótesis que la secretaría debe verificar en el territorio.")
-    for row in matches.itertuples():
-        with st.container(border=True):
-            st.markdown(f"**{row.barrier}**")
-            st.write(f"Cuándo aplica: {app_data.signal_label(row.profile_signal)}")
-            st.write(f"Intervención: {row.intervention}")
-            st.write(f"Mensaje comunitario: \"{row.message}\"")
-            st.caption(f"Fuente: {row.source}")
+recommendations(code, delay, context, strategies, days, min_cases)
