@@ -9,6 +9,16 @@ SHARE_LABELS = {
     "share_low_strata": "Estratos 1 y 2", "share_subsidized": "Régimen subsidiado",
     "share_rural": "Zona rural", "share_ethnic": "Pertenencia étnica",
 }
+DEPARTMENT_LABELS = {
+    "dept_income_insufficient": "Hogares con ingresos insuficientes para los gastos mínimos",
+    "dept_perceived_poverty": "Hogares que se consideran pobres",
+    "dept_uninsured": "Personas sin afiliación a salud",
+    "dept_poor_insurance_service": "Afiliados que califican mal el servicio de su entidad de salud",
+    "dept_no_formal_care": (
+        "Personas cuya acción principal ante un problema de salud reciente sin hospitalización "
+        "fue distinta de acudir a atención formal"
+    ),
+}
 
 days, min_cases = filters()
 delay, _ = get("municipality_delay")
@@ -71,17 +81,22 @@ st.dataframe(
     column_config={c: st.column_config.NumberColumn(c, format="%.1f%%") for c in profile.columns},
 )
 st.metric("Sedes de servicios de salud (REPS)", int(chosen["health_sites"]) if pd.notna(chosen["health_sites"]) else "Sin dato")
-st.caption("Las sedes de salud se muestran solo como contexto. Los porcentajes salen de los casos reportados en SIVIGILA.")
+st.caption(
+    "Las sedes incluyen hospitales, consultorios de profesionales independientes y transporte especial "
+    "de pacientes. Se muestran solo como contexto. Los porcentajes salen de los casos reportados en SIVIGILA."
+)
 
 dept_columns = [c for c in context.columns if c.startswith("dept_")]
 if dept_columns:
     st.markdown("**Contexto departamental (ECV). No describe al municipio.**")
     values = chosen[dept_columns]
-    st.dataframe(
-        pd.DataFrame({"Indicador": [c.removeprefix("dept_").replace("_", " ").capitalize() for c in dept_columns],
-                      "Valor": values.to_numpy()}),
-        hide_index=True,
-    )
+    labels = [
+        DEPARTMENT_LABELS.get(c, c.removeprefix("dept_").replace("_", " ").capitalize()) for c in dept_columns
+    ]
+    # A static table wraps long labels instead of cutting them.
+    st.table(pd.DataFrame(
+        {"Valor": [pct(v) if pd.notna(v) else "Sin dato" for v in values]}, index=pd.Index(labels, name="Indicador")
+    ))
 
 st.subheader("Estrategias sugeridas")
 table = app_data.municipality_table(delay, days)

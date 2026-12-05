@@ -27,7 +27,7 @@ shown = table[["rank", "municipality", "department", "cases_2024", "late_rate_20
 percent_columns = ["late_rate_2024", "predicted_late_rate", "observed_late_rate_2025"]
 shown[percent_columns] = shown[percent_columns] * 100
 st.dataframe(
-    shown, hide_index=True, width="stretch",
+    shown, hide_index=True, width="stretch", placeholder="Sin dato",
     column_config={
         "rank": "Puesto", "municipality": "Municipio", "department": "Departamento",
         "cases_2024": "Casos 2024",
