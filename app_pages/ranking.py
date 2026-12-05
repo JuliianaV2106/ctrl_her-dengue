@@ -44,7 +44,7 @@ shown[text_columns] = shown[text_columns].astype(object).where(shown[text_column
 st.dataframe(
     shown, hide_index=True, width="stretch", placeholder="Sin dato",
     column_config={
-        "rank": "Puesto", "municipality": "Municipio", "department": "Departamento",
+        "rank": "Puesto nacional", "municipality": "Municipio", "department": "Departamento",
         "cases_2024": "Casos 2024",
         "late_rate_2024": st.column_config.TextColumn("Tardía 2024"),
         "predicted_late_rate": st.column_config.TextColumn("Tardía esperada"),
@@ -78,7 +78,7 @@ else:
         y=alt.Y("value:Q", title="Consulta tardía en 2025", axis=alt.Axis(format="%"), scale=alt.Scale(domain=[0, 1])),
         color=alt.Color(
             "Variables:N", title=None,
-            scale=alt.Scale(domain=[SOCIAL[True], SOCIAL[False]], range=["#B3261E", "#9AA0A6"]),
+            scale=alt.Scale(domain=[SOCIAL[True], SOCIAL[False]], range=["#0F5E78", "#9AA0A6"]),
             legend=alt.Legend(orient="bottom", labelLimit=0),
         ),
         tooltip=["Método", "Variables", alt.Tooltip("Etiqueta:N", title="Consulta tardía")],

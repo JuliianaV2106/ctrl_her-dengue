@@ -75,7 +75,7 @@ def recommendations(code, delay, context, strategies, days, min_cases):
             st.subheader(row.barrier)
             st.markdown(f"**{chosen['municipality']} · DIVIPOLA {code}**")
             st.write(app_data.signal_label(item.code))
-            st.markdown(f"**Valor observado: {fmt(item.value)} · corte: {symbol} {fmt(item.cutoff)}**")
+            st.markdown(f"**Dato observado.** Valor observado: {fmt(item.value)} · corte: {symbol} {fmt(item.cutoff)}")
             if is_reps:
                 st.caption(
                     f"REPS, corte del 12 de marzo de 2026 · percentil 25 de las "
@@ -89,7 +89,7 @@ def recommendations(code, delay, context, strategies, days, min_cases):
                     f"de {len(eligible):,} municipios con al menos {min_cases} casos publicados."
                 )
                 st.write("Se sugiere verificar esta barrera porque el indicador supera el corte entre los municipios elegibles.")
-            st.caption(LIMITATIONS[item.code])
+            st.markdown(f"**Qué verificar.** {LIMITATIONS[item.code]}")
             _content(row)
 
             ecv = ECV_BY_SIGNAL.get(item.code, ())
