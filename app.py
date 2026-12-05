@@ -2,19 +2,23 @@
 
 import streamlit as st
 
-st.set_page_config(page_title="DengueEquity", layout="wide")
+from app_pages._common import reset_filters
 
-with st.sidebar:
-    st.header("Filtros")
-    st.radio(
-        "Umbral de consulta tardía", [3, 4, 5], index=1, key="threshold_days",
-        format_func=lambda days: f"{days} días o más",
-        help="Días entre el inicio de síntomas y la consulta médica.",
-    )
-    st.slider(
-        "Mínimo de casos por municipio", 10, 200, 50, key="min_cases",
-        help="Los grupos de menos de 10 casos nunca se muestran.",
-    )
+st.set_page_config(page_title="DengueEquity", layout="wide")
+st.markdown("""
+<style>
+[data-testid="stMainBlockContainer"] {max-width: 76rem; padding-top: 3rem;}
+[data-testid="stMetricLabel"] {white-space: normal;}
+[data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
+@media (max-width: 600px) {
+  [data-testid="stMainBlockContainer"] {padding: 2rem 1rem 4rem;}
+  [data-testid="stHorizontalBlock"] {flex-wrap: wrap; gap: .65rem;}
+  [data-testid="stColumn"] {min-width: min(100%, 10rem);}
+}
+</style>
+""", unsafe_allow_html=True)
+
+st.sidebar.button("Restablecer filtros", on_click=reset_filters)
 
 pages = [
     st.Page("app_pages/inicio.py", title="Inicio", default=True),

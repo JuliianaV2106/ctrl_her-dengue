@@ -1,4 +1,4 @@
-"""Every page of the app renders without exceptions (uses processed data if present, else sample)."""
+"""Every page of the app renders without exceptions using the production CSVs."""
 
 from pathlib import Path
 
