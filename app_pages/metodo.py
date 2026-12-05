@@ -1,3 +1,4 @@
+import pandas as pd
 import streamlit as st
 
 from app_pages._common import get
@@ -34,12 +35,21 @@ labels = {
     "shuffled_ecv": "ECV permutada",
     "department": "Control departamental",
 }
+rows = []
 for variant, label in labels.items():
     row = controls.loc[variant]
-    mae = f"{row['mae']:.4f}".replace(".", ",")
-    spearman = f"{row['spearman']:.3f}".replace(".", ",")
-    st.write(f"**{label}** · MAE {mae} · Spearman {spearman}")
-st.caption("Random Forest · 4 días · medias sobre 30 semillas. La cobertura y los intervalos se detallan en el informe.")
+    rows.append(
+        {
+            "Variante": label,
+            "MAE": f"{row['mae']:.4f}".replace(".", ","),
+            "Spearman": f"{row['spearman']:.3f}".replace(".", ","),
+        }
+    )
+st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+st.caption(
+    "Random Forest · 4 días · medias sobre 30 semillas. La cobertura y los intervalos se detallan en el informe. "
+    "El MAE se promedia desde valores por semilla redondeados a 4 decimales; por eso la ECV permutada puede verse como 0,0777 aquí y 0,0778 en el informe."
+)
 st.write(
     "La ECV real y la permutada muestran un desempeño parecido. El resultado no permite atribuir la mejora al "
     "contenido social de los indicadores. En producción, los cinco indicadores ECV describen el contexto departamental."
