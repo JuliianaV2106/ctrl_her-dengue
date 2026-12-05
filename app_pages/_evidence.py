@@ -67,6 +67,10 @@ def severity_card():
         report_link("severity_delay.md", "Consultar el análisis de dengue grave")
 
 
+def signed(value):
+    return f"{round(value):+,}".replace(",", ".")
+
+
 def priority_summary(delay, ranking, metrics):
     results = scientific_read(lambda: app_evidence.priority_comparison(delay, ranking, metrics))
     for col, (method, late, total, covered) in zip(st.columns(2), results):
@@ -82,6 +86,11 @@ def priority_summary(delay, ranking, metrics):
         f"Diferencia: {points} puntos porcentuales en la proporción de consulta tardía. "
         "La priorización por volumen reúne más consultas tardías en términos absolutos "
         f"({app_data.format_count(late_vol)} frente a {app_data.format_count(late_hist)})."
+    )
+    rate, excess = scientific_read(lambda: app_evidence.excess_late(delay, ranking, metrics))
+    st.caption(
+        f"Pacientes con consulta tardía por encima de lo esperado (tasa nacional de {pct(rate)}): "
+        f"{signed(excess['historical_delay'])} con demora histórica frente a {signed(excess['case_volume'])} con volumen."
     )
     st.caption(
         "Comparación nacional retrospectiva del top 20 a cuatro días. Los municipios sin desenlace publicado "

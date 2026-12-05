@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 
-from app_pages._common import get
+from app_pages._common import get, pct
 from app_pages._evidence import cohort_flow, national_priority, report_link, scientific_read, severity_card
 from dengue_equity import app_evidence
 
@@ -24,6 +24,47 @@ st.write(
     "Se conserva la demora histórica de 2024 como referencia para priorizar proporciones altas en 2025. "
     "Es transparente y usa información disponible antes del período evaluado. El volumen complementa la decisión "
     "cuando importa el número de pacientes. El desenlace publicado limita la cobertura del contraste."
+)
+st.subheader("Comparación de métodos y dónde falla cada uno")
+st.caption(
+    "Regla fijada antes de evaluar: un modelo reemplaza la referencia solo si reduce el MAE "
+    "y aumenta el Spearman con el umbral de 4 días."
+)
+comparison = scientific_read(lambda: app_evidence.method_comparison(get("model_metrics")[0]))
+FAILURES = {
+    "historical_delay": (
+        "Sobrestima a los extremos: el top 20 bajó de {top_2024} a {top_2025} (regresión a la media). "
+        "Conserva el mejor orden."
+    ),
+    "logistic_regression": "Baja el error acercando las tasas al promedio, pero no mejora el orden de los municipios.",
+    "random_forest": "Sobreajuste: menor error en entrenamiento que en prueba; no mejora el orden.",
+    "case_volume": "Encuentra más pacientes, pero su tasa es casi la nacional: prioriza ciudades grandes, no demoras.",
+}
+
+
+def cell(value, digits=3, percent=False):
+    if pd.isna(value):
+        return "—"
+    return pct(value) if percent else f"{value:.{digits}f}".replace(".", ",")
+
+
+st.dataframe(
+    pd.DataFrame(
+        {
+            "Método": row.label,
+            "MAE prueba": cell(row.mae),
+            "MAE entrenamiento": cell(row.train_mae),
+            "Spearman": cell(row.spearman),
+            "Consulta tardía top 20 (2025)": cell(row.top_late_rate_2025, percent=True),
+            "Dónde falla": FAILURES[row.method].format(
+                top_2024=cell(row.top_late_rate_2024, percent=True).replace("%", " %"),
+                top_2025=cell(row.top_late_rate_2025, percent=True).replace("%", " %"),
+            ),
+        }
+        for row in comparison.itertuples()
+    ),
+    hide_index=True,
+    width="stretch",
 )
 report_link("model_evaluation.md", "Consultar evaluación de modelos y errores")
 
