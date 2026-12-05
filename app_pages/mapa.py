@@ -60,10 +60,10 @@ st.markdown(
 st.subheader("Diez municipios con mayor proporción de consulta tardía")
 top = view.nlargest(10, "late_rate")
 st.dataframe(
-    top.assign(late_rate=top["late_rate"] * 100)[["municipality", "department", "cases", "late_rate"]],
+    top.assign(late_rate=top["late_rate"].map(pct))[["municipality", "department", "cases", "late_rate"]],
     hide_index=True, width="stretch",
     column_config={
         "municipality": "Municipio", "department": "Departamento", "cases": "Casos",
-        "late_rate": st.column_config.NumberColumn("Consulta tardía", format="%.1f%%"),
+        "late_rate": "Consulta tardía",
     },
 )

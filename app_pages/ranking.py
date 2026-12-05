@@ -69,8 +69,12 @@ else:
         x=alt.X("Método:N", title=None, sort=order, axis=alt.Axis(labelAngle=0)),
         xOffset="Variables:N",
         y=alt.Y("value:Q", title="Consulta tardía en 2025", axis=alt.Axis(format="%"), scale=alt.Scale(domain=[0, 1])),
-        color=alt.Color("Variables:N", scale=alt.Scale(range=["#8C8C8C", "#B3261E"]), title=None),
-        tooltip=["Método", "Variables", alt.Tooltip("value:Q", title="Consulta tardía", format=".1%")],
+        color=alt.Color(
+            "Variables:N", title=None,
+            scale=alt.Scale(domain=[SOCIAL[True], SOCIAL[False]], range=["#B3261E", "#9AA0A6"]),
+            legend=alt.Legend(orient="bottom", labelLimit=0),
+        ),
+        tooltip=["Método", "Variables", alt.Tooltip("Etiqueta:N", title="Consulta tardía")],
     )
     st.altair_chart(
         bars.mark_bar() + bars.mark_text(dy=-6).encode(text="Etiqueta:N"),

@@ -53,13 +53,14 @@ chart = pd.concat([
     pd.DataFrame({"Periodo": list(regional), "Territorio": department_label, "Consulta tardía": list(regional.values())}),
     pd.DataFrame({"Periodo": list(national), "Territorio": "Colombia", "Consulta tardía": list(national.values())}),
 ])
+chart["Etiqueta"] = chart["Consulta tardía"].map(pct)
 st.altair_chart(
     alt.Chart(chart).mark_line(point=True).encode(
         strokeWidth=alt.condition(alt.datum.Territorio == name, alt.value(4), alt.value(2)),
         x=alt.X("Periodo:N", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("Consulta tardía:Q", axis=alt.Axis(format="%"), scale=alt.Scale(zero=False)),
         color=alt.Color("Territorio:N", scale=alt.Scale(domain=domain, range=["#B3261E", "#9AA0A6", "#3C4043"])),
-        tooltip=["Periodo", "Territorio", alt.Tooltip("Consulta tardía:Q", format=".1%")],
+        tooltip=["Periodo", "Territorio", alt.Tooltip("Etiqueta:N", title="Consulta tardía")],
     ),
     width="stretch",
 )
@@ -87,12 +88,9 @@ st.subheader("Condiciones del municipio")
 profile = pd.DataFrame({
     "Municipio": app_data.weighted_shares(delay[delay["municipality_code"] == code]),
     "Promedio nacional": app_data.weighted_shares(delay),
-}) * 100
+})
 profile.index = profile.index.map(SHARE_LABELS)
-st.dataframe(
-    profile, width="stretch",
-    column_config={c: st.column_config.NumberColumn(c, format="%.1f%%") for c in profile.columns},
-)
+st.dataframe(profile.map(pct_or_missing), width="stretch")
 st.metric("Sedes de salud inscritas en REPS", app_data.format_count(chosen["health_sites"]))
 st.caption(
     "Las sedes incluyen hospitales, consultorios de profesionales independientes y transporte especial "
