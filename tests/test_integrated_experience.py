@@ -63,3 +63,17 @@ def test_production_evidence_matches_published_outputs():
     ]
     severity = app_evidence.severity_result()
     assert [round(severity[key], 2) for key in ("ratio", "ci_low", "ci_high")] == [2.06, 1.94, 2.19]
+
+
+def test_excess_late_and_method_comparison_match_published_outputs():
+    delay, ranking, metrics = [app_data.load(name)[0] for name in ("municipality_delay", "municipality_ranking", "model_metrics")]
+    rate, excess = app_evidence.excess_late(delay, ranking, metrics)
+    assert round(rate, 4) == 0.4642
+    assert round(excess["historical_delay"]) == 756
+    assert round(excess["case_volume"]) == 39
+    table = app_evidence.method_comparison(metrics).set_index("label")
+    assert list(table.index) == [label for _, _, label in app_evidence.METHOD_ORDER]
+    assert table.loc["Demora histórica", ["mae", "train_mae", "spearman", "top_late_rate_2025"]].round(3).tolist() == [0.09, 0.093, 0.632, 0.678]
+    assert table.loc["Random Forest con determinantes", ["mae", "train_mae", "spearman", "top_late_rate_2025"]].round(3).tolist() == [0.082, 0.07, 0.629, 0.668]
+    volume = table.loc["Volumen de casos"]
+    assert volume[["mae", "train_mae", "spearman"]].isna().all() and round(volume["top_late_rate_2025"], 3) == 0.465

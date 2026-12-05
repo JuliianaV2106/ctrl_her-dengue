@@ -1,7 +1,7 @@
 import streamlit as st
 
 from app_pages._common import get, pct, threshold
-from app_pages._evidence import cohort_flow, national_priority, scientific_read, severity_card
+from app_pages._evidence import cohort_flow, national_priority, scientific_read, signed, severity_card
 from dengue_equity import app_data, app_evidence
 
 delay, _ = get("municipality_delay")
@@ -59,6 +59,11 @@ with card_priority.container(border=True):
         f"y {app_data.format_count(total_vol)} casos observados en 2025."
     )
     st.caption("El volumen reúne más pacientes tardíos en términos absolutos.")
+    rate, excess = scientific_read(lambda: app_evidence.excess_late(delay, ranking, metrics))
+    st.caption(
+        f"Por encima de lo esperado con la tasa nacional ({pct(rate)}): "
+        f"{signed(excess['historical_delay'])} con demora histórica y {signed(excess['case_volume'])} con volumen."
+    )
 
 with st.expander("Datos del pipeline y sensibilidad del umbral"):
     cohort_flow(delay)
