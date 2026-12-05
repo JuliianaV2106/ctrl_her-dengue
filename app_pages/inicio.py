@@ -43,8 +43,9 @@ with card_severe.container(border=True):
         def ratio(value):
             return f"{value:.2f}".replace(".", ",")
 
-        st.metric("Razón ajustada de dengue grave (≥4 días vs <4)", ratio(severity["ratio"]))
+        st.metric("Razón ajustada", ratio(severity["ratio"]))
         st.caption(
+            f"Dengue grave con consulta a ≥4 días frente a <4 días. "
             f"IC del 95 %: {ratio(severity['ci_low'])}–{ratio(severity['ci_high'])}. "
             f"Ajuste con {app_data.format_count(severity['cases_used'])} casos."
         )
@@ -69,6 +70,6 @@ with st.expander("Datos del pipeline y sensibilidad del umbral"):
     cols[2].metric("Municipios con datos publicados", app_data.format_count(delay["municipality_code"].nunique()))
     st.caption(f"Denominador: {app_data.format_count(total)} casos en los agregados publicados de 2024–2025.")
 
-st.header("Detalle de la evidencia")
-national_priority()
-severity_card()
+with st.expander("Detalle de la evidencia e informes"):
+    national_priority()
+    severity_card()
