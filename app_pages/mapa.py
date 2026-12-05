@@ -15,11 +15,14 @@ sample_notice("municipality_delay", "municipality_context")
 
 st.title("Mapa de consulta tardía")
 period = st.selectbox("Periodo", list(PERIOD_LABELS), index=2, format_func=PERIOD_LABELS.get)
+department = st.selectbox("Departamento", ["Todos los departamentos", *sorted(context["department"].dropna().unique())])
 
 view = app_data.filter_min_cases(delay[delay["period"] == period], min_cases)
 view = app_data.add_late_rate(view, days).merge(context, on="municipality_code").dropna(subset=["latitude", "longitude"])
+if department != "Todos los departamentos":
+    view = view[view["department"] == department]
 if view.empty:
-    st.info("No hay municipios con ese mínimo de casos en el periodo elegido.")
+    st.info("No hay municipios con ese mínimo de casos en el periodo y departamento elegidos.")
     st.stop()
 
 low, high = view["late_rate"].quantile([0.05, 0.95])
@@ -27,6 +30,11 @@ position = ((view["late_rate"] - low) / max(high - low, 1e-9)).clip(0, 1).to_num
 view["color"] = list((LIGHT + position * (DARK - LIGHT)).round().astype(int).tolist())
 view["radius"] = np.sqrt(view["cases"]) * 700
 view["rate_text"] = view["late_rate"].map(pct)
+
+if department == "Todos los departamentos":
+    center = pdk.ViewState(latitude=4.5, longitude=-74, zoom=4.5)
+else:
+    center = pdk.ViewState(latitude=view["latitude"].mean(), longitude=view["longitude"].mean(), zoom=6.5)
 
 layer = pdk.Layer(
     "ScatterplotLayer", view, get_position=["longitude", "latitude"], get_radius="radius",
@@ -36,7 +44,7 @@ layer = pdk.Layer(
 tooltip = {"text": "{municipality}\n{department}\nCasos: {cases}\nConsulta tardía: {rate_text}"}
 st.pydeck_chart(
     pdk.Deck(
-        layers=[layer], initial_view_state=pdk.ViewState(latitude=4.5, longitude=-74, zoom=4.5),
+        layers=[layer], initial_view_state=center,
         map_provider="carto", map_style="light", tooltip=tooltip,
     ),
     height=560,

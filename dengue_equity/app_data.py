@@ -36,6 +36,48 @@ HIGH_SIGNALS = {
     "late_rate_high": "late_rate",
 }
 
+SIGNAL_LABELS = {
+    "share_rural_high": "Alta proporción de casos en zona rural",
+    "share_subsidized_high": "Alta proporción de afiliados al régimen subsidiado",
+    "share_low_strata_high": "Alta proporción de casos en estratos 1 y 2",
+    "share_ethnic_high": "Alta proporción de población con pertenencia étnica",
+    "few_health_sites": "Pocas sedes de servicios de salud",
+    "late_rate_high": "Alta proporción de consulta tardía",
+}
+
+DEPT_LABELS = {
+    "dept_income_insufficient": "Hogares con ingresos insuficientes para los gastos mínimos",
+    "dept_perceived_poverty": "Hogares que se consideran pobres",
+    "dept_uninsured": "Personas sin afiliación a salud",
+    "dept_poor_insurance_service": "Afiliados que califican mal el servicio de su entidad de salud",
+    "dept_no_formal_care": (
+        "Personas cuya acción principal ante un problema de salud reciente sin hospitalización "
+        "fue distinta de acudir a atención formal"
+    ),
+}
+MISSING = "Sin dato"
+
+
+def dept_label(column: str) -> str:
+    """Spanish label of a `dept_*` column. Unknown columns become a readable version of the name."""
+    return DEPT_LABELS.get(column) or column.removeprefix("dept_").replace("_", " ").capitalize()
+
+
+def format_count(value) -> str:
+    """Whole number with a dot as thousands separator (10.056). Missing values give "Sin dato"."""
+    return MISSING if pd.isna(value) else f"{int(value):,}".replace(",", ".")
+
+
+def signal_label(signal: str) -> str:
+    """Spanish text for a strategy signal. Unknown codes become a readable version of the code."""
+    return SIGNAL_LABELS.get(signal) or str(signal).replace("_", " ").capitalize()
+
+
+def has_social_determinants(values: pd.Series) -> pd.Series:
+    """True only for explicit true values (True, "True", "true", "1", 1). Empty or NaN is False."""
+    text = values.astype("string").str.strip().str.lower()
+    return text.isin(["true", "1", "1.0"]).fillna(False).astype(bool)
+
 
 def load(
     name: str, processed_dir: Path = PROCESSED_DIR, sample_dir: Path = SAMPLE_DIR

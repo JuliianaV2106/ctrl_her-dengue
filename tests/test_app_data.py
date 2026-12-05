@@ -72,3 +72,33 @@ def test_strategy_signals_and_matching():
     strategies = pd.DataFrame({"profile_signal": ["share_rural_high", "few_health_sites", "late_rate_high"]})
     matches = app_data.match_strategies(strategies, ["share_rural_high", "late_rate_high"])
     assert matches.index.tolist() == [0, 2]
+
+
+def test_has_social_determinants_treats_empty_as_false():
+    values = pd.Series([True, "True", "true", "1", 1, False, "False", "false", "0", 0, None, float("nan"), ""])
+    expected = [True, True, True, True, True] + [False] * 8
+    result = app_data.has_social_determinants(values)
+    assert result.tolist() == expected and result.dtype == bool
+
+
+def test_has_social_determinants_from_csv_column_with_empty_cells(tmp_path):
+    path = tmp_path / "metrics.csv"
+    path.write_text("method,social_determinants\na,True\nb,\nc,False\n")
+    assert app_data.has_social_determinants(pd.read_csv(path)["social_determinants"]).tolist() == [True, False, False]
+
+
+def test_signal_labels_and_fallback():
+    assert app_data.signal_label("share_rural_high") == "Alta proporción de casos en zona rural"
+    assert set(app_data.HIGH_SIGNALS) | {"few_health_sites"} == set(app_data.SIGNAL_LABELS)
+    assert app_data.signal_label("new_unknown_signal") == "New unknown signal"
+
+
+def test_dept_label_and_fallback():
+    assert app_data.dept_label("dept_uninsured") == "Personas sin afiliación a salud"
+    assert app_data.dept_label("dept_new_indicator") == "New indicator"
+
+
+def test_format_count():
+    assert app_data.format_count(10056) == "10.056"
+    assert app_data.format_count(10056.0) == "10.056"
+    assert app_data.format_count(float("nan")) == "Sin dato"

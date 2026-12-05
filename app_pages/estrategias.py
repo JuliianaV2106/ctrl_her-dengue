@@ -1,6 +1,7 @@
 import streamlit as st
 
 from app_pages._common import get, sample_notice
+from dengue_equity import app_data
 
 strategies, _ = get("strategies")
 sample_notice("strategies")
@@ -14,7 +15,7 @@ for barrier, group in strategies.groupby("barrier", sort=False):
     with st.container(border=True):
         st.subheader(barrier)
         for row in group.itertuples():
-            st.markdown(f"**Cuándo aplica:** `{row.profile_signal}`")
+            st.write(f"**Cuándo aplica:** {app_data.signal_label(row.profile_signal)}")
             st.write(f"**Intervención:** {row.intervention}")
             st.write(f"**Mensaje comunitario:** \"{row.message}\"")
             st.caption(f"Fuente: {row.source}")

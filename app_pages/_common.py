@@ -30,3 +30,7 @@ def sample_notice(*names: str) -> None:
 
 def pct(value: float) -> str:
     return f"{value:.1%}".replace(".", ",")
+
+
+def pct_or_missing(value: float) -> str:
+    return app_data.MISSING if pd.isna(value) else pct(value)
